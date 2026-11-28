@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#0f4ea8"><meta name="apple-mobile-web-app-capable" content="yes">
   <title>Fadila — الإدارة</title>
   <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="images/icon-192.png">
-  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="app.css?v=72">
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="app.css?v=73">
 </head>
 <body class="owner-page">
 
@@ -55,11 +55,18 @@
       <div><small>الموعد القادم</small><strong id="overviewNextName">جارٍ تحميل المواعيد...</strong><span id="overviewNextService"></span></div>
       <time id="overviewNextTime"></time>
     </article>
-    <section class="owner-business-summary" aria-label="ملخص الحجوزات والإيرادات">
-      <h3>ملخص النشاط</h3>
-      <div class="owner-business-summary-grid"><article><small>حجوزات اليوم</small><strong id="summaryTodayBookings">0</strong><span id="summaryTodayRevenue">₪0</span></article><article><small>آخر 7 أيام</small><strong id="summaryWeekBookings">0</strong><span id="summaryWeekRevenue">₪0</span></article><article><small>هذا الشهر</small><strong id="summaryMonthBookings">0</strong><span id="summaryMonthRevenue">₪0</span></article></div>
-      <p class="muted">الإيرادات تقديرية حسب سعر الخدمات والمواعيد المؤكدة أو المكتملة.</p>
-    </section>
+  </section>
+  <section class="card owner-dashboard-panel hidden" data-owner-panel="revenue" id="ownerPanel-revenue" aria-labelledby="ownerRevenueTitle">
+    <div class="section-heading"><h2 id="ownerRevenueTitle">ملخص الإيرادات</h2></div>
+    <div class="owner-business-summary">
+      <label class="owner-revenue-month">اختر الشهر<input id="revenueMonthPicker" type="month"></label>
+      <p id="revenuePeriodLabel" class="muted"></p>
+      <div class="owner-business-summary-grid owner-revenue-summary-grid">
+        <article><small>إجمالي الإيرادات</small><strong id="summaryMonthRevenue">₪0</strong></article>
+        <article><small>المواعيد المحسوبة</small><strong id="summaryMonthBookings">0</strong></article>
+      </div>
+      <p class="muted">الحساب يشمل المواعيد المؤكدة والمكتملة من أول الشهر إلى آخره، حسب أسعار الخدمات.</p>
+    </div>
   </section>
   <div id="customerFollowupModal" class="customer-followup-modal hidden" role="dialog" aria-modal="true" aria-labelledby="customerFollowupTitle">
     <section class="customer-followup-card">
@@ -142,6 +149,7 @@
   <span class="owner-nav-messages-icon" aria-hidden="true">✉</span><span class="owner-nav-messages-label">الرسائل</span><b id="ownerMessagesBadge" class="messages-badge hidden">0</b>
 </button>
   <button type="button" data-owner-target="overview"><span>⌂</span> نظرة عامة</button>
+  <button type="button" data-owner-target="revenue"><span>₪</span> ملخص الإيرادات</button>
   <button type="button" data-owner-target="feedback"><span>★</span> تقييمات العملاء</button>
   <button type="button" data-owner-target="appointments"><span>▣</span> المواعيد</button>
   <button type="button" data-owner-target="waitlist"><span>◷</span> قائمة الانتظار</button>
@@ -184,5 +192,5 @@
       </div>
     </section>
   </div>
-<script src="config.js?v=43"></script><script src="pwa.js?v=44"></script><script src="dashboard.js?v=77"></script>
+<script src="config.js?v=43"></script><script src="pwa.js?v=44"></script><script src="dashboard.js?v=78"></script>
 </body></html>
