@@ -41,6 +41,7 @@ exports.createChangeRequest = async (req, res) => {
     res.json({ success: true, data: appointment.changeRequest });
   } catch (error) {
     console.error('Create change request failed:', error);
+    if(error.club || error.name==='VersionError') return res.status(409).json({error:error.club?error.message:'تغير الموعد. حدّث الصفحة'});
     res.status(500).json({ success: false, error: 'تعذر إرسال طلب التعديل' });
   }
 };
@@ -83,7 +84,7 @@ exports.resolveChangeRequest = async (req, res) => {
     }
     appointment.changeRequest.status = decision;
     appointment.changeRequest.resolvedAt = new Date();
-    await appointment.save();
+    await require('../services/club').applyChange(appointment);
     await Message.deleteMany({
       $or: [
         { appointment: appointment._id, actionType: 'change-request' },
@@ -103,6 +104,7 @@ exports.resolveChangeRequest = async (req, res) => {
     }
     res.json({ success: true, data: appointment.changeRequest, pushNotificationSent: result.sent > 0 });
   } catch (error) {
+    if(error.club) return res.status(409).json({error:error.message});
     console.error('Resolve change request failed:', error);
     res.status(500).json({ success: false, error: 'تعذر تحديث طلب التعديل' });
   }

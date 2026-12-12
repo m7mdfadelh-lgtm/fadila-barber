@@ -32,7 +32,10 @@ exports.markInstagramFollowed = async (req, res) => {
 
 exports.createCustomer = async (req, res) => {
   try {
+    const club = require('../services/club');
+    if (!club.validBirth(req.body.birthDate)) return res.status(400).json({error:'أدخل تاريخ ميلاد صحيحاً'});
     const user = await User.create({
+      birthDate:req.body.birthDate,
       username: String(req.body.username || '').trim().toLowerCase(),
       password: String(req.body.password || ''),
       role: 'customer',
@@ -43,6 +46,7 @@ exports.createCustomer = async (req, res) => {
       { customerPhone: user.phone, $or: [{ customer: { $exists: false } }, { customer: null }] },
       { $set: { customer: user._id, customerName: user.name } }
     );
+    await club.birthNotice(user);
     res.status(201).json({ success: true, user: user.toSafeObject() });
   } catch (error) {
     const message = error.code === 11000 ? 'اسم المستخدم موجود مسبقاً' : (error.message || 'تعذر إنشاء حساب الزبون');

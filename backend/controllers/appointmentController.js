@@ -47,6 +47,8 @@ exports.deleteAppointment = async (req, res) => {
   if (req.user.role !== 'owner') return res.status(403).json({ success: false, error: 'يمكن لصاحب المحل فقط حذف موعد' });
   const data = await Appointment.findById(req.params.id);
   if (!data) return res.status(404).json({ success: false, error: 'لم يتم العثور على الموعد' });
+  try { await require('../services/club').applyChange(data,{remove:true}); }
+  catch(error){ if(error.club) return res.status(409).json({error:error.message}); throw error; }
   let pushResult = { sent: 0 };
   try {
     pushResult = await pushService.sendToUser(data.customer, {
@@ -58,7 +60,7 @@ exports.deleteAppointment = async (req, res) => {
   } catch (error) {
     console.error('Appointment deletion notification failed:', error);
   }
-  await data.deleteOne();
+
   if (data.status !== 'cancelled') notifyForReleasedAppointment(data).catch((error) => console.error('Waitlist release failed:', error));
   res.json({ success: true, pushNotificationSent: pushResult.sent > 0 });
 };
