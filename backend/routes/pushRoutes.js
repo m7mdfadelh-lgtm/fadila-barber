@@ -74,7 +74,7 @@ router.post('/send', protect, ownerOnly, async (req, res) => {
       return res.status(400).json({ success: false, error: 'يرجى كتابة عنوان ومحتوى الرسالة' });
     }
 
-    if (title.length > 80 || body.length > 240) {
+    if (title.length > 80 || body.length > 400) {
       return res.status(400).json({ success: false, error: 'العنوان أو الرسالة أطول من المسموح' });
     }
 
@@ -99,7 +99,7 @@ router.post('/send', protect, ownerOnly, async (req, res) => {
       const result = await pushService.sendToUsers(
         customerIds,
         {
-          title, body, url: './index.html',
+          title, body: body.length > 240 ? body.split(/\n\s*\n/)[0] : body, messageBody: body, url: './index.html',
           tag: `manual-all-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
           actionType: 'owner-message',
           conversationIds
