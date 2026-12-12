@@ -6,6 +6,7 @@
   <title>Fadila — الإدارة</title>
   <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="images/icon-192.png">
   <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="app.css?v=74">
+<link rel="stylesheet" href="club.css?v=1">
 </head>
 <body class="owner-page">
 
@@ -125,6 +126,7 @@
     <div class="section-content"><div id="workingHours" class="working-hours-list"></div><button id="saveHours">حفظ الساعات</button><div class="date-hours-panel"><h3>ساعات خاصة لفترة محددة</h3><p class="muted">اختر تاريخ البداية والنهاية؛ كلاهما مشمولان في الفترة. يمكنك استخدام اليوم نفسه لإعداد يوم واحد.</p><div class="date-hours-controls"><div class="date-range-fields"><label>من التاريخ<input id="overrideStartDate" type="date"></label><label>حتى التاريخ<input id="overrideEndDate" type="date"></label></div><div class="date-hours-time-fields"><label>الفتح<input id="overrideStart" type="time" value="09:00"></label><label>الإغلاق<input id="overrideEnd" type="time" value="19:00"></label></div><label class="inline-check"><input id="overrideEnabled" type="checkbox" checked> مفتوح</label></div><div class="date-hours-actions"><button id="newDateOverride" class="secondary" type="button">فترة جديدة</button><button id="saveDateOverride" type="button">حفظ الفترة</button><button id="removeDateOverride" class="secondary" type="button">إزالة الإعداد الخاص</button></div><div id="dateOverrides" class="date-overrides-list"></div><p id="dateOverrideMessage" class="message"></p></div></div>
   </section>
 
+  <section id="clubAdmin" class="card owner-dashboard-panel hidden" data-owner-panel="club"></section>
   <section class="card collapsible-card owner-dashboard-panel hidden" data-section="services" data-owner-panel="services" id="ownerPanel-services">
     <div class="section-heading"><h2>الخدمات</h2><button class="collapse-button" type="button" aria-expanded="true" aria-label="طي قسم الخدمات">−</button></div>
     <div class="section-content"><div class="grid-two"><label>الاسم<input id="serviceName"></label><label>السعر<input id="servicePrice" type="number"></label><label>المدة بالدقائق<input id="serviceDuration" type="number"></label></div><div class="service-form-actions"><button id="addService">إضافة خدمة</button><button id="cancelServiceEdit" class="secondary hidden" type="button">إلغاء التعديل</button></div><p id="serviceMessage" class="message"></p><div id="services"></div></div>
@@ -132,7 +134,7 @@
 
   <section class="card collapsible-card owner-dashboard-panel hidden" data-section="create-customer" data-owner-panel="create-customer" id="ownerPanel-create-customer">
     <div class="section-heading"><h2>إنشاء حساب زبون</h2><button class="collapse-button" type="button" aria-expanded="true" aria-label="طي قسم إنشاء حساب زبون">−</button></div>
-    <div class="section-content"><div class="grid-two"><label>الاسم الكامل<input id="customerName"></label><label>الهاتف<input id="customerPhone" inputmode="tel"></label><label>اسم المستخدم<input id="customerUsername" autocomplete="off"></label><label>كلمة مرور مؤقتة<input id="customerPassword" type="password" autocomplete="new-password"></label></div><button id="createCustomer">إنشاء الحساب</button><p id="customerMessage" class="message"></p></div>
+    <div class="section-content"><div class="grid-two"><label>تاريخ الميلاد<input type="date" required id="customerBirth"></label><label>الاسم الكامل<input id="customerName"></label><label>الهاتف<input id="customerPhone" inputmode="tel"></label><label>اسم المستخدم<input id="customerUsername" autocomplete="off"></label><label>كلمة مرور مؤقتة<input id="customerPassword" type="password" autocomplete="new-password"></label></div><button id="createCustomer">إنشاء الحساب</button><p id="customerMessage" class="message"></p></div>
   </section>
 
   <section class="card collapsible-card owner-dashboard-panel hidden" data-section="gallery" data-owner-panel="gallery" id="ownerPanel-gallery">
@@ -161,6 +163,7 @@
   <button type="button" data-owner-target="customer-notification"><span>♧</span> إرسال إشعار</button>
   <button type="button" data-owner-target="manage-customers"><span>♙</span> إدارة الزبائن</button>
   <button type="button" data-owner-target="working-hours"><span>◷</span> ساعات العمل</button>
+  <button type="button" data-owner-target="club"><span>🎁</span> نادي العملاء والعروض</button>
   <button type="button" data-owner-target="services"><span>✂</span> الخدمات</button>
   <button type="button" data-owner-target="create-customer"><span>⊕</span> إنشاء حساب زبون</button>
   <button type="button" data-owner-target="one-off-reminders"><span>◉</span> تذكير الزبائن</button>
@@ -196,5 +199,5 @@
       </div>
     </section>
   </div>
-<script src="config.js?v=43"></script><script src="pwa.js?v=44"></script><script src="dashboard.js?v=79"></script>
+<script src="club.js?v=1"></script><script src="config.js?v=43"></script><script src="pwa.js?v=44"></script><script src="dashboard.js?v=80"></script>
 </body></html>
