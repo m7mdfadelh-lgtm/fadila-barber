@@ -9,12 +9,16 @@ class CronService {
   start() {
     if (this.task) return;
     this.task = cron.schedule('* * * * *', () => this.checkReminders(), { timezone: 'Asia/Jerusalem' });
+    const runClub = () => require('./club').daily().catch(e => console.error('Club:',e.message));
+    this.clubTask = cron.schedule('0 9-23 * * *', runClub, {timezone:'Asia/Jerusalem'});
+    if (new Date().getHours()>=9) runClub();
     this.dailyReportTask = cron.schedule('0 9 * * *', () => this.sendDailyReport(), { timezone: 'Asia/Jerusalem' });
     this.inactiveCustomerReportTask = cron.schedule('0 9 * * 0', () => this.sendBiweeklyCustomerReport(), { timezone: 'Asia/Jerusalem' });
     this.checkReminders();
   }
 
   stop() {
+    this.clubTask?.stop();
     if (this.task) this.task.stop();
     if (this.dailyReportTask) this.dailyReportTask.stop();
     if (this.inactiveCustomerReportTask) this.inactiveCustomerReportTask.stop();

@@ -1,0 +1,14 @@
+#club, #clubAdmin, #clubAdmin form, .club-item, #birthGate, #clubDetails {
+  display: grid;
+  gap: 12px;
+  color: var(--app-navy);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#club progress { width: 100%; accent-color: #1768d1; }
+.club-item, #clubAdmin fieldset { min-width: 0; border: 1px solid #dbe6f3; border-radius: 16px; padding: 12px; }
+.club-greeting, .customer-message-item p { white-space: pre-line; }
+#clubAdmin .club-check, #bookingRewards .club-check { display: flex; align-items: center; gap: 10px; padding-block: 6px; }
+.club-check input[type=checkbox] { width: 20px; height: 20px; min-height: 20px; margin: 0; accent-color: #1768d1; }
+#clubAdmin textarea { min-height: 190px; }
+#clubAdmin h3 { margin: 14px 0 0; }

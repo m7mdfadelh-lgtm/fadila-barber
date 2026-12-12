@@ -8,6 +8,7 @@ const { getScheduleForDate } = require('../utils/businessHours');
 
 exports.createAppointment = async (req, res) => {
   try {
+    if (req.user.role==='customer' && !req.user.birthDate) return res.status(400).json({error:'سجّل تاريخ الميلاد أولاً'});
     const { service, date, time } = req.body;
     const notes = String(req.body.notes || '').trim();
     if (notes.length > 500) return res.status(400).json({ success: false, error: 'الملاحظة طويلة جداً' });
@@ -56,13 +57,14 @@ exports.createAppointment = async (req, res) => {
     });
     if (conflict) return res.status(409).json({ success: false, error: 'الساعة المختارة غير متاحة' });
     const status = 'confirmed';
-    const appointment = await Appointment.create({
+    const appointment = new Appointment({
       customer: customerId || null, customerName, customerPhone,
       service, duration, price: Number(serviceDoc.price) || 0, date: start, time, notes, status,
       approvalRequestedAt: status === 'pending' ? new Date() : null,
       approvalDecisionAt: status === 'confirmed' ? new Date() : null,
       approvalDecision: status === 'confirmed' ? 'approved' : null
     });
+    await require('../services/club').reserve(appointment, req.body.rewardIds, serviceDoc);
     res.status(201).json({ success: true, data: appointment, message: 'تم تأكيد الموعد' });
     if (customerId) {
       pushService.sendToUser(customerId, { title: 'تم تأكيد موعدك', body: `${service}، ${formatJerusalemDate(start)} الساعة ${time}`, url: './index.html', tag: `created-${appointment._id}` });
@@ -79,6 +81,7 @@ exports.createAppointment = async (req, res) => {
     }
   } catch (error) {
     console.error('Appointment creation failed:', error);
+    if(error.club || error.name==='VersionError') return res.status(409).json({error:error.club?error.message:'تغير الموعد. حدّث الصفحة'});
     res.status(500).json({ success: false, error: 'حدث خطأ أثناء إنشاء الموعد' });
   }
 };

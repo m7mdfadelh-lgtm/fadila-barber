@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Service = require('../models/Service');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, ownerOnly } = require('../middleware/authMiddleware');
 
 /* GET ALL SERVICES */
 router.get('/', protect, async (req, res) => {
@@ -9,8 +9,9 @@ router.get('/', protect, async (req, res) => {
   res.json(services);
 });
 
+
 /* ADD SERVICE */
-router.post("/", protect, async (req, res) => {
+router.post("/", protect, ownerOnly, async (req, res) => {
   const { name, price, duration } = req.body;
 
   const service = await Service.create({
@@ -23,7 +24,7 @@ router.post("/", protect, async (req, res) => {
 });
 
 /* UPDATE SERVICE */
-router.put('/:id', protect, async (req, res) => {
+router.put('/:id', protect, ownerOnly, async (req, res) => {
   const name = String(req.body.name || '').trim();
   const price = Number(req.body.price);
   const duration = Number(req.body.duration);
@@ -40,7 +41,7 @@ router.put('/:id', protect, async (req, res) => {
 });
 
 /* DELETE SERVICE */
-router.delete('/:id', protect, async (req, res) => {
+router.delete('/:id', protect, ownerOnly, async (req, res) => {
   await Service.findByIdAndDelete(req.params.id);
   res.json({ success: true });
 });

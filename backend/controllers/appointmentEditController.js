@@ -40,7 +40,7 @@ exports.updateAppointment = async (req, res) => {
     if (others.some((item) => { const s = getAppointmentInstant(item); return start < new Date(s.getTime() + item.duration * 60000) && end > s; })) {
       return res.status(409).json({ success: false, error: 'الموعد يتعارض مع موعد موجود' });
     }
-    Object.assign(appointment, { service, duration, price: Number(serviceDoc.price) || 0, date: start, time, status, notes: String(req.body.notes || '') });
+    Object.assign(appointment, { service, duration, price: service===previous.service && appointment.price!=null ? appointment.price : Number(serviceDoc.price) || 0, date: start, time, status, notes: String(req.body.notes || '') });
     const scheduleChanged = previous.date !== date || previous.time !== time || previous.service !== service;
     if (scheduleChanged) { appointment.clientReminderSent = false; appointment.client15MinuteReminderSent = false; appointment.clientDayReminderSent = false; appointment.customerConfirmedAt = null; appointment.customerArrivedAt = null; appointment.ownerHourReminderSent = false; appointment.ownerReminderSent = false; }
     if (status === 'cancelled') { appointment.customerConfirmedAt = null; appointment.customerArrivedAt = null; }
@@ -52,7 +52,7 @@ exports.updateAppointment = async (req, res) => {
       appointment.changeRequest.status = 'adjusted';
       appointment.changeRequest.resolvedAt = new Date();
     }
-    await appointment.save();
+    await require('../services/club').applyChange(appointment,{redeem:req.body.redeem===true});
     if (previous.status !== 'cancelled' && status === 'cancelled') {
       notifyForReleasedAppointment(appointment).catch((error) => console.error('Waitlist release failed:', error));
     }
@@ -66,6 +66,7 @@ exports.updateAppointment = async (req, res) => {
     res.json({ success: true, data: appointment, pushNotificationSent: pushResult.sent > 0 });
   } catch (error) {
     console.error('Appointment update failed:', error);
+    if(error.club || error.name==='VersionError') return res.status(409).json({error:error.club?error.message:'تغير الموعد. حدّث الصفحة'});
     res.status(500).json({ success: false, error: 'حدث خطأ أثناء تحديث الموعد' });
   }
 };
