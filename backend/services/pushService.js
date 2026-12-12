@@ -71,7 +71,7 @@ exports.sendToUsers = async (userIds, payload, { includeRecipients = false } = {
     const recipient = recipients?.get(String(subscription.user));
     if (recipient) recipient.attempted += 1;
     try {
-      await webpush.sendNotification({ endpoint: subscription.endpoint, keys: subscription.keys }, JSON.stringify(payload));
+      await webpush.sendNotification({ endpoint: subscription.endpoint, keys: subscription.keys }, JSON.stringify({ ...payload, conversationIds: undefined, messageBody: undefined }));
       sent += 1;
       if (recipient) recipient.sent += 1;
     } catch (error) {
