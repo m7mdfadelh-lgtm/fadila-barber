@@ -8,11 +8,63 @@ function sign(user) {
   return jwt.sign({ id: user._id, role: user.role }, JWT_SECRET);
 }
 
+const club = require('../services/club');
+const { randomUUID } = require('node:crypto');
+
+function mobile(value) {
+  if (typeof value !== 'string') return '';
+  const phone = value.trim().replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632)
+    .replace(/[ -]/g, '').replace(/^\+9725/, '05');
+  return /^05\d{8}$/.test(phone) ? phone : '';
+}
+
+function duplicatePhone(res) {
+  return res.status(409).json({ success:false, error:'رقم الهاتف مسجّل مسبقاً. سجّل الدخول أو تواصل مع صاحب المحل لاستعادة حسابك.' });
+}
+
+async function phoneTaken(phone) {
+  await User.init();
+  return User.exists({ phone });
+}
+
+exports.register = async (req, res) => {
+  const {name, phone, confirmPhone, birthDate, password, confirmPassword} = req.body || {};
+  const invalid = error => res.status(400).json({success:false, error});
+  if (typeof name !== 'string' || !/^[\p{L}\p{M} .’'-]{2,50}$/u.test(name.trim()) || !/\p{L}/u.test(name))
+    return invalid('أدخل اسمك الكامل');
+  const number = mobile(phone);
+  if (!number) return invalid('أدخل رقم هاتف صحيحاً بصيغة 05XXXXXXXX');
+  if (number !== mobile(confirmPhone)) return invalid('رقما الهاتف غير متطابقين');
+  if (!club.validBirth(birthDate)) return invalid('أدخل تاريخ ميلاد صحيحاً');
+  if (typeof password !== 'string' || password.trim().length < 6 || Buffer.byteLength(password) > 72)
+    return invalid('اختر كلمة مرور من 6 أحرف على الأقل وبحد أقصى 72 بايت');
+  if (password !== confirmPassword) return invalid('كلمتا المرور غير متطابقتين');
+  try {
+    if (await phoneTaken(number)) return duplicatePhone(res);
+    // A self-reported number never grants access to earlier bookings.
+    const user = await User.create({role:'customer', username:'client-' + randomUUID(),
+      name:name.trim(), phone:number, birthDate, password});
+    await club.notify(null, 'تسجيل زبون جديد', user.name + ' · ' + number, 'registered-' + user.id);
+    return res.status(201).json({success:true, token:sign(user), user:user.toSafeObject()});
+  } catch (error) {
+    if (error.code === 11000) return duplicatePhone(res);
+    return res.status(500).json({success:false, error:'تعذّر إنشاء الحساب. حاول مجدداً لاحقاً.'});
+  }
+};
+
 exports.login = async (req, res) => {
   const username = String(req.body.username || '').trim().toLowerCase();
-  const user = await User.findOne({ username, active: true });
+  let user;
+  if (req.body.phone !== undefined) {
+    const phone = mobile(req.body.phone);
+    const matches = phone ? await User.find({phone, role:'customer'}).limit(2) : [];
+    if (matches.length > 1) return res.status(409).json({error:'استخدم اسم المستخدم السابق أو تواصل مع صاحب المحل لتحديث رقمك.'});
+    if (matches[0]?.active) user = matches[0];
+  } else {
+    user = await User.findOne({ username, active: true });
+  }
   if (!user || !(await user.comparePassword(String(req.body.password || '')))) {
-    return res.status(400).json({ success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
+    return res.status(400).json({ success: false, error: 'بيانات الدخول غير صحيحة' });
   }
   res.json({ success: true, token: sign(user), user: user.toSafeObject() });
 };
@@ -32,7 +84,9 @@ exports.markInstagramFollowed = async (req, res) => {
 
 exports.createCustomer = async (req, res) => {
   try {
-    const club = require('../services/club');
+    const phone = mobile(req.body.phone);
+    if (!phone) return res.status(400).json({error:'رقم الهاتف غير صالح'});
+    if (await phoneTaken(phone)) return duplicatePhone(res);
     if (!club.validBirth(req.body.birthDate)) return res.status(400).json({error:'أدخل تاريخ ميلاد صحيحاً'});
     const user = await User.create({
       birthDate:req.body.birthDate,
@@ -40,7 +94,7 @@ exports.createCustomer = async (req, res) => {
       password: String(req.body.password || ''),
       role: 'customer',
       name: String(req.body.name || '').trim(),
-      phone: String(req.body.phone || '').replace(/\D/g, '')
+      phone
     });
     await Appointment.updateMany(
       { customerPhone: user.phone, $or: [{ customer: { $exists: false } }, { customer: null }] },
@@ -49,6 +103,7 @@ exports.createCustomer = async (req, res) => {
     await club.birthNotice(user);
     res.status(201).json({ success: true, user: user.toSafeObject() });
   } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.reservedPhone) return duplicatePhone(res);
     const message = error.code === 11000 ? 'اسم المستخدم موجود مسبقاً' : (error.message || 'تعذر إنشاء حساب الزبون');
     res.status(400).json({ success: false, error: message });
   }
@@ -78,11 +133,12 @@ exports.updateCustomer = async (req, res) => {
     }
     let phoneChanged = false;
     if (hasPhone) {
-      const phone = String(updates.phone || '').replace(/\D/g, '');
+      const phone = mobile(updates.phone);
       if (!/^05\d{8}$/.test(phone)) {
         return res.status(400).json({ success: false, error: 'رقم الهاتف غير صالح (05XXXXXXXX)' });
       }
       phoneChanged = phone !== user.phone;
+      if (phoneChanged && await phoneTaken(phone)) return duplicatePhone(res);
       user.phone = phone;
     }
     if (hasPassword) {
@@ -106,6 +162,7 @@ exports.updateCustomer = async (req, res) => {
     }
     res.json({ success: true, user: user.toSafeObject() });
   } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.reservedPhone) return duplicatePhone(res);
     const message = error.code === 11000 ? 'اسم المستخدم موجود مسبقاً' : (error.message || 'تعذر تحديث بيانات الزبون');
     res.status(400).json({ success: false, error: message });
   }
