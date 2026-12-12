@@ -2180,3 +2180,9 @@
   .owner-page .regular-customers-day-picker { grid-template-columns:1fr; gap:6px; }
   .owner-page .regular-customers-row { grid-template-columns:minmax(0, 1fr) minmax(118px, .8fr); gap:8px; font-size:13px; }
 }
+
+#loginView {max-width:460px;margin:16px auto;scroll-margin-top:12px}
+#loginView button {width:100%;margin-top:10px}
+#loginView input {font-size:16px;min-width:0;box-sizing:border-box}
+#loginView summary {cursor:pointer;text-align:center;margin:18px 0 6px}
+#loginView .message:empty {display:none}

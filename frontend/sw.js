@@ -1,5 +1,5 @@
-const CACHE = 'fadila-pwa-v71';
-const ASSETS = ['./','./index.html','./admin.html','./dashboard.html','./style.css','./app.css','./config.js','./pwa.js','./app.js','./dashboard.js','./club.js?v=1','./club.css?v=1','./club.js?v=2','./club.css?v=2','./images/Logo.png','./images/icon-192.png','./images/icon-512.png'];
+const CACHE = 'fadila-pwa-v72';
+const ASSETS = ['./','./index.html','./admin.html','./dashboard.html','./style.css','./app.css','./config.js','./pwa.js','./app.js','./app.js?v=58','./app.css?v=62','./dashboard.js','./club.js?v=1','./club.css?v=1','./club.js?v=2','./club.css?v=2','./images/Logo.png','./images/icon-192.png','./images/icon-512.png'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => { if(event.request.method==='GET') event.respondWith(fetch(event.request).catch(() => caches.match(event.request))); });
