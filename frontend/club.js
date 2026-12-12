@@ -128,8 +128,11 @@ const Club = (() => {
       <h3>رصيد العميل وتاريخ الميلاد</h3>
       <select id="clubPerson"><option value="">اختر عميلاً</option>${customers.map(u=>`<option value="${u._id}">${escape(u.name)} · ${escape(u.phone)}</option>`).join('')}</select>
       <div id="clubDetails"></div>
-      <h3>أعياد الميلاد القادمة</h3>
-      <label>الشهر<select id="clubMonth"><option value="">كل الأشهر</option>${Array.from({length:12},(_,i)=>'<option>'+(i+1)+'</option>').join('')}</select></label><div id="clubDates"></div>
+      <details class="club-birthdays">
+        <summary>أعياد الميلاد القادمة (<span id="clubDateCount">${due.length}</span>)</summary>
+        <label>الشهر<select id="clubMonth"><option value="">كل الأشهر</option>${Array.from({length:12},(_,i)=>'<option>'+(i+1)+'</option>').join('')}</select></label>
+        <div id="clubDates" tabindex="0" aria-label="أعياد الميلاد القادمة"></div>
+      </details>
       <h3>تقرير العروض</h3><p>قريبون من إكمال البطاقة · ${names(near)}</p>
       <p>مستحقّون · ${names(ready)}</p>
       <p>مستخدمة ${rewards.filter(r=>r.usedAt).length} · منتهية ${rewards.filter(r=>r.state==='expired').length}</p>
@@ -137,7 +140,10 @@ const Club = (() => {
       ${history.map(a=>`<p>${escape(a.customerName)} · ${escape(a.service)} · ${new Date(a.date).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'})} · ₪${a.discountAmount}</p>`).join('')}`;
     const month=get('clubMonth');
     month.onchange=()=>{
-      get('clubDates').innerHTML=due.filter(u=>!month.value || Number(u.next.slice(5,7))===Number(month.value)).map(u=>{
+      const filtered=due.filter(u=>!month.value || Number(u.next.slice(5,7))===Number(month.value));
+      get('clubDateCount').textContent=filtered.length;
+      get('clubDates').scrollTop=0;
+      get('clubDates').innerHTML=filtered.map(u=>{
         const phone=String(u.phone||'').replace(/\D/g,'').replace(/^0/,'972');
         const greeting=u.rewards.find(r=>r.year===Number(u.next.slice(0,4)))?.text || u.greeting;
         return `<p>${escape(u.name)} · ${date(u.next)} ${c.birthday && u.next===data.day?`<a target="_blank" rel="noopener" href="https://wa.me/${phone}?text=${encodeURIComponent(greeting)}">WhatsApp</a>`:''}</p>`;

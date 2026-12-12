@@ -12,3 +12,10 @@
 .club-check input[type=checkbox] { width: 20px; height: 20px; min-height: 20px; margin: 0; accent-color: #1768d1; }
 #clubAdmin textarea { min-height: 190px; }
 #clubAdmin h3 { margin: 14px 0 0; }
+
+.club-birthdays { min-width: 0; border: 1px solid #dbe6f3; border-radius: 14px; padding-inline: 14px; }
+.club-birthdays summary { padding-block: 14px; cursor: pointer; font-weight: 700; color: #0f4ea8; }
+.club-birthdays[open] summary { border-bottom: 1px solid #e6edf7; }
+#clubDates { max-height: min(16rem, 40vh); overflow-y: auto; margin-bottom: 12px; }
+#clubDates p { margin: 0; padding: 10px 0; }
+#clubDates p + p { border-top: 1px solid #e6edf7; }
