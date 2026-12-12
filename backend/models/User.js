@@ -7,6 +7,8 @@ const userSchema = new mongoose.Schema({
   role: { type: String, enum: ['owner', 'customer'], required: true, index: true },
   name: { type: String, required: true, trim: true },
   phone: { type: String, required: true, match: /^05\d{8}$/ },
+  // Existing customers can share a historical number. Reserve new/changed numbers atomically.
+  reservedPhone: { type: String, unique: true, sparse: true },
   active: { type: Boolean, default: true },
   birthDate: String,
   stamps: {type:Number,default:0,min:0},
@@ -21,6 +23,7 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true, optimisticConcurrency: true });
 
 userSchema.pre('save', async function hashPassword(next) {
+  if (this.role === 'customer' && this.isModified('phone')) this.reservedPhone = this.phone;
   if (!this.isModified('password')) return next();
   this.password = await bcrypt.hash(this.password, 12);
   next();
