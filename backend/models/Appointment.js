@@ -26,6 +26,10 @@ const appointmentSchema = new mongoose.Schema({
     required: [true, 'يرجى اختيار نوع الخدمة']
   },
 
+  rewardIds: [mongoose.Schema.Types.ObjectId],
+  originalPrice: Number,
+  discountAmount: {type:Number, default:0},
+  clubSettled: Boolean,
   price: { type: Number, min: 0, default: null },
 
   date: {
@@ -130,7 +134,7 @@ const appointmentSchema = new mongoose.Schema({
     resolvedAt: { type: Date, default: null }
   }
 }, {
-  timestamps: true
+  optimisticConcurrency: true, timestamps: true
 });
 
 appointmentSchema.index({ date: 1, time: 1 });

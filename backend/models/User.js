@@ -8,9 +8,17 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   phone: { type: String, required: true, match: /^05\d{8}$/ },
   active: { type: Boolean, default: true },
+  birthDate: String,
+  stamps: {type:Number,default:0,min:0},
+  advanceSent:String, birthdaySent:String,
+  rewards:[{
+    kind:{type:String,enum:['birthday','loyalty']}, year:Number, percent:Number, expires:String,
+    service:String, serviceName:String, booking:mongoose.Schema.Types.ObjectId,
+    usedAt:Date, issuedAt:{type:Date,default:Date.now}, text:String, reminded:Boolean
+  }],
   instagramFollowedAt: { type: Date, default: null },
   ownerNotes: { type: String, maxlength: [500, 'الملاحظات محدودة بـ500 حرف'], default: '' }
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
 
 userSchema.pre('save', async function hashPassword(next) {
   if (!this.isModified('password')) return next();
@@ -23,7 +31,7 @@ userSchema.methods.comparePassword = function comparePassword(password) {
 };
 
 userSchema.methods.toSafeObject = function toSafeObject() {
-  return { id: this._id, username: this.username, role: this.role, name: this.name, phone: this.phone, active: this.active, instagramFollowed: Boolean(this.instagramFollowedAt) };
+  return { birthDate: this.birthDate, id: this._id, username: this.username, role: this.role, name: this.name, phone: this.phone, active: this.active, instagramFollowed: Boolean(this.instagramFollowedAt) };
 };
 
 module.exports = mongoose.model('User', userSchema);
