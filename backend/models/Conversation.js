@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const conversationMessageSchema = new mongoose.Schema({
   sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  body: { type: String, required: true, maxlength: 400 },
+  body: { type: String, required: true, maxlength: 482 },
   readAt: { type: Date, default: null }
 }, { timestamps: true });
 

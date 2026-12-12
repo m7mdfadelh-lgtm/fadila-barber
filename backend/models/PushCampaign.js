@@ -15,7 +15,7 @@ const pushCampaignSchema = new mongoose.Schema({
   owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   audience: { type: String, enum: ['all', 'single'], required: true },
   title: { type: String, required: true, maxlength: 80 },
-  body: { type: String, required: true, maxlength: 240 },
+  body: { type: String, required: true, maxlength: 400 },
   recipientCount: { type: Number, required: true },
   sentDevices: { type: Number, default: 0 },
   failedDevices: { type: Number, default: 0 },
