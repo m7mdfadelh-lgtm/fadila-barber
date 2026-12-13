@@ -97,7 +97,7 @@ const Club = (() => {
     booking();
     if(scroll && location.hash==='#club' && !panel.classList.contains('hidden')) await goToClub(false);
   }
-  async function owner() {
+  async function owner(restore = {}) {
     const panel=get('clubAdmin');
     let data;
     try { data=await api('/club'); }
@@ -111,33 +111,52 @@ const Club = (() => {
     const ready=customers.filter(u=>u.rewards.some(r=>['selected','available'].includes(r.state)));
     const near=customers.filter(u=>u.active && u.stamps>0 && u.stamps>=c.target-2);
     const names=list=>list.map(u=>escape(u.name)).join('، ') || '—';
+    const section=(id,title)=>`<details name="clubSections" id="${id}"><summary>${title}</summary><div class="club-body">`;
+    const end='</div></details>';
+    const settingsEnd=`<button type="submit">حفظ إعدادات النادي</button>${end}`;
     panel.innerHTML=`<h2>نادي العملاء والعروض</h2>
-      <form id="clubConfig">
+      <form id="clubConfig" novalidate>
+        ${section("clubVisits","إعدادات بطاقة الزيارات")}
         ${toggle('loyalty','تفعيل بطاقة الزيارات')}
         <div class="grid-two">${number('target','عدد الزيارات',100)}${number('discount','نسبة الخصم · 100 للمجاني',100)}</div>
-        ${choices('services')}
+        ${choices('services')}${settingsEnd}
+        ${section('clubGift','إعدادات هدية عيد الميلاد')}
         ${toggle('birthday','تفعيل هدية عيد الميلاد')}
         <div class="grid-two">${number('percent','الخصم %',100)}${number('days','مدة الهدية بالأيام',365)}</div>
         ${choices('birthdayServices')}
         ${number('advance','تذكير الإدارة قبل عيد الميلاد بالأيام',60,0)}
+        ${toggle('stack','السماح بدمج الهدية مع مكافأة الزيارات بالتتابع')}${settingsEnd}
+        ${section('clubGreeting','نص التهنئة')}
         <label>نص التهنئة<textarea dir="auto" name="greeting" maxlength="400" rows="8" required>${escape(c.greeting)}</textarea></label>
-        <small>{name} الاسم · {percent} الخصم · {days} المدة</small>
-        ${toggle('stack','السماح بدمج الهدية مع مكافأة الزيارات بالتتابع')}
-        <button>حفظ إعدادات النادي</button>
+        <small>{name} الاسم · {percent} الخصم · {days} المدة</small>${settingsEnd}
       </form>
-      <h3>رصيد العميل وتاريخ الميلاد</h3>
-      <select id="clubPerson"><option value="">اختر عميلاً</option>${customers.map(u=>`<option value="${u._id}">${escape(u.name)} · ${escape(u.phone)}</option>`).join('')}</select>
-      <div id="clubDetails"></div>
-      <details class="club-birthdays">
-        <summary>أعياد الميلاد القادمة (<span id="clubDateCount">${due.length}</span>)</summary>
+      ${section('clubBalance','رصيد العميل وتاريخ الميلاد')}
+      <label>البحث بالاسم<input id="clubSearch" type="search" autocomplete="off" placeholder="اكتب اسم العميل أو جزءًا منه" aria-controls="clubResults"></label>
+      <small role="status" id="clubMatches"></small>
+      <div id="clubResults"></div>
+      <div id="clubDetails"></div>${end}
+      ${section('clubUpcoming','أعياد الميلاد القادمة (<span id="clubDateCount"></span>)')}
         <label>الشهر<select id="clubMonth"><option value="">كل الأشهر</option>${Array.from({length:12},(_,i)=>'<option>'+(i+1)+'</option>').join('')}</select></label>
         <div id="clubDates" tabindex="0" aria-label="أعياد الميلاد القادمة"></div>
-      </details>
-      <h3>تقرير العروض</h3><p>قريبون من إكمال البطاقة · ${names(near)}</p>
+      ${end}
+      ${section('clubReport','تقرير العروض')}
+      <p>قريبون من إكمال البطاقة · ${names(near)}</p>
       <p>مستحقّون · ${names(ready)}</p>
       <p>مستخدمة ${rewards.filter(r=>r.usedAt).length} · منتهية ${rewards.filter(r=>r.state==='expired').length}</p>
-      <strong>مجموع الخصومات ₪${history.reduce((sum,a)=>sum+a.discountAmount,0).toFixed(2)}</strong>
-      ${history.map(a=>`<p>${escape(a.customerName)} · ${escape(a.service)} · ${new Date(a.date).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'})} · ₪${a.discountAmount}</p>`).join('')}`;
+      <strong>مجموع الخصومات ₪${history.reduce((sum,a)=>sum+a.discountAmount,0).toFixed(2)}</strong>${end}
+      ${section('clubHistory','سجل الخصومات')}
+      ${history.map(a=>`<p>${escape(a.customerName)} · ${escape(a.service)} · ${new Date(a.date).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'})} · ₪${a.discountAmount}</p>`).join('') || 'لا توجد خصومات'}${end}`;
+    const config=get('clubConfig');
+    const sections=[...panel.querySelectorAll('details')];
+    function expand(current) {
+      for(const item of sections) item.open=item===current;
+    }
+    for(const item of sections) item.querySelector('summary').onclick=event=>{
+      event.preventDefault();
+      expand(item.open?null:item);
+      if(item.getBoundingClientRect().top<0) item.scrollIntoView({block:'nearest'});
+    };
+    if(restore.section) expand(get(restore.section));
     const month=get('clubMonth');
     month.onchange=()=>{
       const filtered=due.filter(u=>!month.value || Number(u.next.slice(5,7))===Number(month.value));
@@ -152,26 +171,59 @@ const Club = (() => {
     month.onchange();
     get('clubConfig').onsubmit=async event=>{
       event.preventDefault();
+      const invalid=config.querySelector(':invalid');
+      if(invalid) {
+        expand(invalid.closest('details'));
+        invalid.reportValidity();
+        return;
+      }
       const form=new FormData(event.target);
       const fields={greeting:form.get('greeting')};
       for(const k of ['loyalty','birthday','stack']) fields[k]=form.has(k);
       for(const k of ['services','birthdayServices']) fields[k]=form.getAll(k);
       for(const k of ['target','discount','percent','advance','days']) fields[k]=Number(form.get(k));
-      try {await send('settings',fields);await owner();alert('تم حفظ الإعدادات');}catch(error){alert(error.message);}
+      try {await send('settings',fields);await owner({section:config.querySelector('details[open]')?.id});alert('تم حفظ الإعدادات');}catch(error){alert(error.message);}
     };
-    get('clubPerson').onchange=event=>{
-      const u=customers.find(u=>u._id===event.target.value);
-      get('clubDetails').innerHTML=u?`<label>تاريخ الميلاد<input type="date" id="clubBirth" value="${escape(u.birthDate)}"></label>
+    const search=get('clubSearch'), results=get('clubResults');
+    const normalize=name=>String(name||'').normalize('NFKD').replace(/[\p{M}ـ]/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
+    const entries=customers.map(user=>({user,key:normalize(user.name)}));
+    function filterCustomers(){
+      const query=normalize(search.value);
+      const matches=entries.filter(entry=>entry.key.includes(query));
+      get('clubMatches').textContent=matches.length?'عدد النتائج · '+matches.length:'لا يوجد عميل بهذا الاسم';
+      results.innerHTML=matches.map(({user})=>`<button type="button" class="secondary" data-client="${escape(user._id)}"><span>${escape(user.name)}</span><bdi dir="ltr">${escape(user.phone)}</bdi></button>`).join('');
+      results.scrollTop=0;
+      results.hidden=!matches.length;
+      get('clubDetails').replaceChildren();
+    }
+    search.oninput=filterCustomers;
+    search.value=restore.query||'';
+    filterCustomers();
+    results.onclick=event=>{
+      const button=event.target.closest('[data-client]');
+      if(button) selectCustomer(button.dataset.client);
+    };
+    function selectCustomer(id){
+      const u=customers.find(u=>u._id===id);
+      if(!u) return;
+      results.hidden=true;
+      get('clubMatches').textContent='';
+
+      get('clubDetails').innerHTML=`<strong>${escape(u.name)} · <bdi dir="ltr">${escape(u.phone)}</bdi></strong>
+        <button class="secondary" id="clubChange">اختيار عميل آخر</button>
+        <label>تاريخ الميلاد<input type="date" id="clubBirth" value="${escape(u.birthDate)}"></label>
         <label>عدد الزيارات<input id="clubStamps" type="number" min="0" max="${Math.max(c.target,u.stamps)}" value="${u.stamps}"></label>
         <button id="clubAdjust">حفظ التعديل</button>
-        ${u.rewards.map(r=>`<p>${kind(r)} · ${status[r.state]} · ${escape(r.serviceName)} ${r.usedAt?new Date(r.usedAt).toLocaleDateString('ar'):''}</p>`).join('')}`:'';
-      if(u) get('clubAdjust').onclick=async()=>{
+        ${u.rewards.map(r=>`<p>${kind(r)} · ${status[r.state]} · ${escape(r.serviceName)} ${r.usedAt?new Date(r.usedAt).toLocaleDateString('ar'):''}</p>`).join('')}`;
+      get('clubChange').onclick=()=>{filterCustomers();search.focus();search.select();};
+      get('clubAdjust').onclick=async()=>{
         try {
           await send('customer/'+u._id,{birthDate:get('clubBirth').value,stamps:get('clubStamps').valueAsNumber});
-          await owner(); alert('تم تحديث بيانات العميل');
+          await owner({section:'clubBalance',query:search.value,customer:id}); alert('تم تحديث بيانات العميل');
         }catch(error){alert(error.message);}
       };
-    };
+    }
+    if(restore.customer) selectCustomer(restore.customer);
   }
   return {birth,load,booking,selectedIds,goToClub,owner};
 })();

@@ -13,9 +13,57 @@
 #clubAdmin textarea { min-height: 190px; }
 #clubAdmin h3 { margin: 14px 0 0; }
 
-.club-birthdays { min-width: 0; border: 1px solid #dbe6f3; border-radius: 14px; padding-inline: 14px; }
-.club-birthdays summary { padding-block: 14px; cursor: pointer; font-weight: 700; color: #0f4ea8; }
-.club-birthdays[open] summary { border-bottom: 1px solid #e6edf7; }
 #clubDates { max-height: min(16rem, 40vh); overflow-y: auto; margin-bottom: 12px; }
 #clubDates p { margin: 0; padding: 10px 0; }
 #clubDates p + p { border-top: 1px solid #e6edf7; }
+
+#clubAdmin [hidden] { display: none !important; }
+#clubAdmin details {
+  min-width: 0;
+  border: 1px solid #dbe6f3;
+  border-radius: 14px;
+  background: white;
+}
+#clubAdmin summary {
+  list-style: none;
+  cursor: pointer;
+  position: relative;
+  padding: 15px 14px;
+  padding-inline-end: 42px;
+  color: #0f4ea8;
+  font-weight: 700;
+  border-radius: 14px;
+}
+#clubAdmin summary::-webkit-details-marker { display: none; }
+#clubAdmin summary::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 18px;
+  top: calc(50% - 6px);
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#clubAdmin details[open] summary { background: #eff6ff; border-radius: 14px 14px 0 0; }
+#clubAdmin details[open] summary::after { transform: translateY(4px) rotate(225deg); }
+#clubAdmin .club-body { padding: 12px; display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+#clubAdmin .club-body p { margin: 0; }
+#clubAdmin :is(input,textarea,select,label) { min-width: 0; max-width: 100%; }
+#clubAdmin :is(input:not([type=checkbox]),textarea,select) { font-size: 16px; }
+#clubResults, #clubHistory .club-body { max-height: min(42vh, 22rem); overflow-y: auto; }
+#clubResults button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  text-align: start;
+  min-height: 46px;
+  padding: 10px;
+  margin: 0 0 6px;
+  width: 100%;
+}
+#clubResults bdi { font-variant-numeric: tabular-nums; font-weight: 500; }
+#clubDetails:empty, #clubMatches:empty { display:none; }
