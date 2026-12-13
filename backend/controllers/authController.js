@@ -58,10 +58,10 @@ exports.login = async (req, res) => {
   if (req.body.phone !== undefined) {
     const phone = mobile(req.body.phone);
     const matches = phone ? await User.find({phone, role:'customer'}).limit(2) : [];
-    if (matches.length > 1) return res.status(409).json({error:'استخدم اسم المستخدم السابق أو تواصل مع صاحب المحل لتحديث رقمك.'});
+    if (matches.length > 1) return res.status(409).json({error:'هذا الرقم مرتبط بأكثر من حساب. تواصل مع صاحب المحل لتحديث رقم هاتفك.'});
     if (matches[0]?.active) user = matches[0];
   } else {
-    user = await User.findOne({ username, active: true });
+    user = await User.findOne({ username, role: 'owner', active: true });
   }
   if (!user || !(await user.comparePassword(String(req.body.password || '')))) {
     return res.status(400).json({ success: false, error: 'بيانات الدخول غير صحيحة' });
