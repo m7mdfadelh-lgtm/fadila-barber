@@ -16,23 +16,14 @@ function setupAuth(){
   }
   el('openRegister').onclick=()=>switchForm(true);
   el('backToLogin').onclick=()=>switchForm(false);
-  el('toggleLogin').onclick=()=>{
-    const legacy=identifier.type==='tel';
-    identifier.type=legacy?'text':'tel';
-    identifier.value='';
-    identifier.placeholder=legacy?'':'05XXXXXXXX';
-    el('loginLabel').textContent=legacy?'اسم المستخدم':'رقم الهاتف';
-    el('toggleLogin').textContent=legacy?'الدخول برقم الهاتف':'الدخول باسم المستخدم السابق';
-    message('loginMessage','');
-    identifier.focus();
-  };
+  el('toggleLogin')?.remove();
   async function submit(event){
     event.preventDefault();
     const form=event.currentTarget, register=form===registerForm;
     const button=form.querySelector('button'), status=register?'registerMessage':'loginMessage';
     if(button.disabled)return;
     const body=register?Object.fromEntries(new FormData(form)):
-      {[identifier.type==='tel'?'phone':'username']:identifier.value,password:el('password').value};
+      {phone:identifier.value,password:el('password').value};
     button.disabled=true;
     message(status,'لحظة من فضلك…');
     try{
