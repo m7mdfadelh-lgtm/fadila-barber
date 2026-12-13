@@ -34,10 +34,42 @@ test('customer registration reserves phone, ignores roles and rewards, notifies 
   assert.equal((await call(auth.register,data)).code,409);
   const customer=User.hydrate(record);
   t.mock.method(User,'find',({phone:p})=>({limit:()=>p===phone?[customer]:[]}));
-  t.mock.method(User,'findOne',async()=>customer);
+  t.mock.method(User,'findOne',async filter=>{
+    assert.equal(filter.role,'owner');
+    return null;
+  });
   assert.equal((await call(auth.login,{phone,password})).code,200);
-  assert.equal((await call(auth.login,{username:'old',password})).code,200);
+  assert.equal((await call(auth.login,{username:customer.username,password})).code,400);
+  assert.equal((await call(auth.login,{phone:data.confirmPhone,password})).code,200);
   assert.equal((await call(auth.login,{phone,password:'wrong'})).code,400);
   customer.active=false;
   assert.equal((await call(auth.login,{phone,password})).code,400);
+});
+
+test('owner login stays separate and ambiguous phones require correction', async t => {
+  const owner=new User({username:'owner',role:'owner',active:true});
+  owner.comparePassword=async value=>value===password;
+  t.mock.method(User,'findOne',async filter=>{
+    assert.deepEqual(filter,{username:'owner',role:'owner',active:true});
+    return owner;
+  });
+  t.mock.method(User,'find',filter=>{
+    assert.deepEqual(filter,{phone,role:'customer'});
+    return {limit:()=>[{},{}]};
+  });
+  assert.equal((await call(auth.login,{username:'owner',password})).code,200);
+  assert.equal((await call(auth.login,{phone,password})).code,409);
+});
+
+test('a saved customer session is valid without signing in again', async t => {
+  const {protect}=require('../middleware/authMiddleware');
+  const jwt=require('jsonwebtoken');
+  const customer=new User({username:'legacy',role:'customer',phone,active:true});
+  const saved=jwt.sign({id:customer._id,role:customer.role},process.env.JWT_SECRET||'development-only-change-me');
+  t.mock.method(User,'findById',async id=>id===customer.id?customer:null);
+  const req={headers:{authorization:'Bearer '+saved}};
+  let passed=false;
+  await protect(req,{},()=>{passed=true});
+  assert.equal(passed,true);
+  assert.equal(req.user,customer);
 });
