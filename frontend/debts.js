@@ -1,0 +1,182 @@
+const Debts=(()=>{
+  let accounts=new Map(),linked=new Map(),ready=false,sequence=0,mode='due',selected='',saving=false;
+  const price=cents=>'₪'+(cents/100).toLocaleString('en-US',{maximumFractionDigits:2});
+  const amount=v=>Math.round(Number(v)*100);
+  const displayDate=v=>new Date(v).toLocaleString('ar',{timeZone:'Asia/Jerusalem',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const person=id=>customers.find(c=>c.id===id)||accounts.get(id);
+  const accountKey=a=>a.customer?._id||a.customer||'guest-'+a._id;
+  const servicePrice=a=>amount(a.price??services.find(s=>s.name===a.service)?.price??0);
+  function index(){
+    linked=new Map();
+    for(const a of accounts.values())for(const e of a.entries)if(e.appointment)linked.set(e.appointment,a.id);
+  }
+  async function load(){
+    const generation=++sequence;
+    try{
+      const rows=await api('/debts',{cache:'no-store'});
+      if(generation!==sequence)return;
+      accounts=new Map(rows.map(row=>[row.id,row]));
+      index();ready=true;
+    }catch(e){if(generation!==sequence)return;ready=false}
+    render();
+  }
+  function matches(p,q){
+    const normalize=v=>String(v||'').normalize('NFKD').replace(/[\p{M}ـ]/gu,'').trim().toLowerCase();
+    const digits=q.replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[\s+-]/g,'').replace(/^972/,'0');
+    return normalize(p.name).includes(normalize(q))||Boolean(digits&&p.phone?.includes(digits));
+  }
+  const action=(label,op,id='',css='secondary')=>`<button type="button" class="${css} compact" data-debt-op="${op}" data-key="${safe(id)}">${label}</button>`;
+  function badge(id){
+    const balance=ready&&accounts.get(id)?.balance;
+    return balance?`<b class="debt-alert">عليه دين سابق: <bdi>${price(balance)}</bdi></b>`:'';
+  }
+  function actions(a){
+    if(!ready)return '';
+    const key=linked.get(a._id);
+    if(key)return action(accounts.get(key).balance?'عرض الحساب':'تم السداد ✓','open',key);
+    if(!['confirmed','completed'].includes(a.status)||servicePrice(a)<=0)return '';
+    return action('لم يدفع','unpaid',a._id,'debt-red')+action('دفع جزئي','partial',a._id,'debt-orange');
+  }
+  function profile(id){
+    if(!ready)return '';
+    return `<div class="debt-actions">${badge(id)}${action('＋ إضافة دين','add',id)}${accounts.has(id)?action('سجل الدفعات','open',id):''}</div>`;
+  }
+  function render(){
+    const due=[...accounts.values()].filter(a=>a.balance>0);
+    const total=due.reduce((sum,a)=>sum+a.balance,0);
+    $('debtOverview').textContent=ready?price(total):'—';
+    $('debtOverviewCount').textContent=ready?'عدد العملاء: '+due.length:'تعذّر تحميل الديون';
+    $('debtTotal').textContent=ready?price(total):'—';
+    $('debtCount').textContent=ready?'عدد العملاء المدينين: '+due.length:'تعذّر تحميل السجل. حدّث الصفحة.';
+    $('addDebt').disabled=!ready;
+    const q=$('debtSearch').value.trim();
+    const rows=(mode==='due'?due:[...accounts.values()]).filter(a=>matches(person(a.id),q))
+      .sort((a,b)=>b.balance-a.balance||new Date(b.entries.at(-1).at)-new Date(a.entries.at(-1).at));
+    $('debtRows').innerHTML=ready?rows.map(a=>{
+      const p=person(a.id);
+      return `<button type="button" class="debt-row" data-debt-op="open" data-key="${safe(a.id)}">
+        <span>${safe(p.name)}<small dir="ltr">${safe(p.phone)}</small></span>
+        <bdi class="${a.balance?'debt-due':'debt-paid'}">${a.balance?price(a.balance):'مسدّد ✓'}</bdi><span aria-hidden="true">‹</span></button>`;
+    }).join('')||`<p class="muted">${q?'لا توجد نتائج':mode==='due'?'لا توجد ديون مستحقة':'لا توجد عمليات بعد'}</p>`:'';
+    for(const b of document.querySelectorAll('[data-debt-mode]'))b.setAttribute('aria-pressed',String(mode===b.dataset.debtMode));
+  }
+  function modal(title,html){
+    const dialog=$('debtDialog');
+    $('debtTitle').textContent=title;
+    $('debtBody').innerHTML=html;
+    $('debtError').textContent='';
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;
+  }
+  function identity(p){return `<div class="debt-person"><strong>${safe(p.name)}</strong><bdi dir="ltr">${safe(p.phone)}</bdi></div>`}
+  function detail(id){
+    const a=accounts.get(id),p=person(id);
+    if(!a||!p)return;
+    selected=id;
+    const history=kind=>a.entries.filter(e=>e.kind===kind).reverse().map(e=>`
+      <div class="debt-entry"><div><strong>${safe(e.note||(kind==='payment'?'تسديد':'دين'))}</strong>
+      <small>${displayDate(e.at)}</small>${e.reversedAt?`<small class="debt-due">ألغيت في ${displayDate(e.reversedAt)}</small>`:''}</div>
+      <div><bdi class="${e.reversedAt?'debt-void':kind==='payment'?'debt-paid':'debt-due'}">${price(e.cents)}</bdi>
+      ${kind==='payment'&&!e.reversedAt?action('إلغاء الدفعة','reverse',e.id,'debt-cancel'):''}</div></div>`).join('')||'<p class="muted">لا توجد دفعات.</p>';
+    modal('حساب العميل',identity(p)+`
+      <div class="debt-sum"><span>المتبقي للدفع</span><bdi>${price(a.balance)}</bdi></div>
+      <div class="debt-actions">${a.balance?action('تسديد كامل','full',id,'debt-green')+action('تسديد جزئي','pay',id,'debt-orange'):''}
+      ${action('＋ إضافة دين','add',id)}${a.balance&&p.phone?action('تذكير واتساب','wa',id):''}</div>
+      <details ${a.balance?'open':''}><summary>تفاصيل الديون</summary>${history('charge')}</details>
+      <details ${a.balance?'':'open'}><summary>سجل الدفعات</summary>${history('payment')}</details>`);
+  }
+  function choose(){
+    selected='';
+    modal('إضافة دين','<label>البحث بالاسم أو الهاتف<input type="search" autocomplete="off" id="debtLookup" placeholder="اسم العميل أو رقم الهاتف"></label><div id="debtOptions"></div>');
+    const filter=()=>{$('debtOptions').innerHTML=customers.filter(c=>matches(c,$('debtLookup').value)).map(c=>action(safe(c.name)+' · <bdi>'+safe(c.phone)+'</bdi>','add',c.id)).join('')||'لا توجد نتائج'};
+    $('debtLookup').oninput=filter;filter();$('debtLookup').focus();
+  }
+  function moneyField(id,label,value='',required=true){
+    return `<label>${label} (₪)<input id="${id}" inputmode="decimal" type="number" min="${required?'0.01':'0'}" max="999999.99" step="0.01" dir="ltr" value="${value}" ${required?'required':''}></label>`;
+  }
+  function form(op,id){
+    const a=['partial','unpaid'].includes(op)?appointments.find(item=>item._id===id):null;
+    const key=a?accountKey(a):id;
+    const p=person(key)||(a&&{name:a.customerName,phone:a.customerPhone});
+    if(!p)return;
+    selected=key;
+    const acc=accounts.get(key),balance=acc?.balance||0,isPay=op==='pay',partial=op==='partial';
+    const expectedPrice=a?servicePrice(a):undefined;
+    const title={add:'إضافة دين',unpaid:'لم يدفع',partial:'دفع جزئي',pay:'تسديد جزئي'}[op];
+    modal(title,identity(p)+`<form id="debtForm">
+      ${a?`<p>${safe(a.service)} · ${appointmentDateString(a)+' '+safe(a.time)}<br>السعر بعد الخصم: <bdi>${price(expectedPrice)}</bdi></p>`:''}
+      ${moneyField('debtAmount',isPay?'المبلغ المدفوع':'المبلغ الإجمالي',a?expectedPrice/100:'')}
+      ${partial?moneyField('debtPaid','المبلغ المدفوع الآن'):''}
+      <label>التفاصيل أو الملاحظة (اختياري)<input id="debtNote" maxlength="250" placeholder="${isPay?'تفاصيل الدفعة':'مثلاً: شامبو أو واكس'}"></label>
+      <output class="debt-sum" id="debtRemaining" aria-live="polite"></output>
+      ${a&&a.status!=='completed'?'<small>تسجيل الدين لا يؤكد الحضور. استخدم زر الحضور لاحتساب الزيارة.</small>':''}
+      <button type="submit">${isPay?'تسجيل الدفعة':'حفظ الدين'}</button>
+    </form>`);
+    const values=()=>({cents:amount($('debtAmount').value),paid:partial?amount($('debtPaid').value):0});
+    const preview=()=>{
+      const {cents,paid}=values();
+      const next=balance+(isPay?-cents:cents-paid);
+      $('debtRemaining').textContent=next<0||paid>cents?'تحقق من المبلغ':'الرصيد بعد الحفظ: '+price(next);
+    };
+    const f=$('debtForm');f.oninput=preview;preview();
+    f.onsubmit=e=>{
+      e.preventDefault();
+      const {cents,paid}=values();
+      if(isPay&&cents>balance)return $('debtError').textContent='المبلغ أكبر من الرصيد';
+      if(partial&&paid>=cents)return $('debtError').textContent='يجب أن تكون الدفعة أقل من المبلغ الإجمالي';
+      if(isPay&&!confirm('تأكيد تسديد '+price(cents)+'؟'))return;
+      submit({account:key,version:acc?.version??0,action:isPay?'pay':'charge',cents,paid,note:$('debtNote').value,appointment:a?._id,expectedPrice});
+    };
+  }
+  async function submit(body){
+    if(saving)return;
+    saving=true;
+    const dlg=$('debtDialog');dlg.querySelectorAll('button').forEach(b=>b.disabled=true);
+    $('debtError').textContent='جارٍ الحفظ…';
+    try{
+      const row=await api('/debts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,requestId:crypto.randomUUID()})});
+      ++sequence;
+      accounts.set(row.id,row);index();render();detail(row.id);
+      renderAppointments();decorateAllAppointmentDates();renderCustomersManagement();renderOwnerOverview();renderBusinessSummary();
+    }catch(e){$('debtError').textContent=e.message+' · أغلق النافذة وحدّث السجل قبل إعادة المحاولة.'}
+    finally{saving=false;dlg.querySelectorAll('button').forEach(b=>b.disabled=false)}
+  }
+  function handle(event){
+    const button=event.target.closest('[data-debt-op]');
+    if(!button||saving||!ready)return;
+    const {debtOp:op,key:id}=button.dataset;
+    if(op==='choose')return choose();
+    if(op==='open')return detail(id);
+    if(['partial','unpaid','pay','add'].includes(op))return form(op,id);
+    const a=accounts.get(selected),p=person(selected);
+    if(!a)return;
+    if(op==='wa'){
+      const text='مرحباً '+p.name+'، تذكير من Fadila Barber بالمبلغ المتبقي: '+price(a.balance)+'. شكراً لك.';
+      if(confirm('فتح واتساب لمراجعة الرسالة قبل إرسالها؟\n'+p.phone+'\n'+text))
+        window.open('https://wa.me/'+p.phone.replace(/\D/g,'').replace(/^0/,'972')+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
+    }
+    if(op==='full'&&a.balance>0&&confirm('هل أنت متأكد من تسديد كامل الدين بقيمة '+price(a.balance)+'؟'))
+      submit({account:a.id,version:a.version,action:'pay',cents:a.balance});
+    if(op==='reverse'){
+      const payment=a.entries.find(e=>e.id===id&&e.kind==='payment'&&!e.reversedAt);
+      if(payment&&confirm('إلغاء دفعة '+price(payment.cents)+' بتاريخ '+displayDate(payment.at)+'؟ سيعود المبلغ إلى الدين ويُخصم من إيرادات يوم الدفع.'))
+        submit({account:a.id,version:a.version,action:'reverse',paymentId:id});
+    }
+  }
+  function revenue(dailyByDate){
+    let total=0;
+    for(const a of accounts.values())for(const e of a.entries){
+      const day=dailyByDate.get(e.day);
+      if(day&&e.kind==='payment'&&!e.reversedAt){day.revenue+=e.cents;day.paid+=e.cents;total+=e.cents}
+    }
+    return total;
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    $('debtSearch').oninput=render;
+    document.querySelectorAll('[data-debt-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.debtMode;render()});
+    $('debtClose').onclick=()=>$('debtDialog').close();
+    $('debtDialog').oncancel=e=>{if(saving)e.preventDefault()};
+    document.addEventListener('click',handle);
+  });
+  return {load,render,profile,badge,actions,accountKey,price,revenue,linked:id=>linked.has(id),ready:()=>ready};
+})();

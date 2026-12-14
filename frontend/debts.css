@@ -1,0 +1,41 @@
+#debtOverviewButton{grid-column:1/-1;min-height:72px;background:#fff7f2;border-color:#f5d3ba}
+#debtOverviewButton .owner-overview-icon{background:#ffe7d6;color:#a43714}
+#debtOverviewButton .owner-overview-stat-copy{flex:1;text-align:start}
+#debtOverviewButton strong{color:#a43714;font-size:22px}
+#debtPanel,#debtDialog{color:#112f54;overflow-wrap:anywhere}
+#debtPanel .debt-head,#debtDialog header,.debt-person,.debt-sum,.debt-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#debtPanel h2,#debtDialog h2,#debtDialog p{margin:0}
+#debtPanel .debt-head button,#debtDialog header button{width:auto;margin:0}
+#debtPanel .debt-sum{margin:16px 0}
+.debt-sum{background:#f0f5ff;border:1px solid #dce7fc;border-radius:14px;padding:14px;color:#103f82;font-weight:700}
+#debtTotal{font-size:25px}
+.debt-tabs,.debt-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.debt-tabs{background:#eef3fa;border-radius:13px;padding:4px}
+.debt-tabs button,.debt-actions button{margin:0;flex:1 1 42%;min-width:0;font-size:14px;min-height:42px;line-height:1.35}
+.debt-tabs button[aria-pressed=false]{background:transparent;color:#465975;border:0;box-shadow:none}
+#debtRows .debt-row{background:#fff;color:#112f54;box-shadow:none;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;text-align:start;margin:0;padding:14px 4px;border:0;border-bottom:1px solid #dde6ef;border-radius:0;font-size:16px}
+#debtRows .debt-row:hover{background:#f6faff}
+#debtRows small,.debt-entry small,.debt-person bdi{display:block;color:#61758a;font-size:13px;margin-top:4px;text-align:right;font-weight:500}
+.owner-page .debt-alert,.owner-page .debt-due{color:#ac271c;font-weight:750}
+.debt-alert{display:block;font-size:13px;line-height:1.5}
+.debt-paid{color:#087344}
+.owner-page .appointment-quick-actions button.debt-red{background:#fff0ed;color:#a1261a;border:1px solid #ffc7be}
+.owner-page button.debt-orange{background:#fff4df;color:#874709;border:1px solid #f6d093}
+.owner-page button.debt-green{background:#087344;color:#fff}
+#debtDialog{width:min(94vw,470px);box-sizing:border-box;border:0;border-radius:22px;max-height:88dvh;overflow:auto;margin:auto;padding:0 18px 20px;box-shadow:0 20px 60px #0d294530}
+#debtDialog::backdrop{background:#061d3c99}
+#debtDialog header{position:sticky;top:0;padding:16px 0;background:white;z-index:1;border-bottom:1px solid #e1eafa}
+#debtDialog h2{font-size:20px}
+#debtBody,#debtForm,#debtOptions{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px}
+#debtDialog input,#debtSearch{font-size:16px;box-sizing:border-box;width:100%;min-width:0}
+#debtDialog .debt-actions,#debtForm{margin:0}
+#debtDialog summary{padding:12px 0;cursor:pointer;color:#125abe;font-weight:750}
+.debt-entry{border-top:1px solid #e7edf6;padding:12px 0;font-size:14px}
+.debt-entry>div:first-child{flex:1;min-width:130px}
+.debt-entry>div:last-child{display:grid;gap:6px;text-align:left}
+.debt-void{text-decoration:line-through;color:#77808b}
+#debtDialog button.debt-cancel{background:#fff1ef;color:#9b2317;margin:0;padding:7px;font-size:13px}
+#debtOptions{max-height:42vh;overflow:auto;gap:6px}
+#debtOptions button{text-align:start;margin:0;min-height:44px}
+#debtError:empty{display:none}
+#debtDialog #debtError{margin-top:12px;color:#a1261a}

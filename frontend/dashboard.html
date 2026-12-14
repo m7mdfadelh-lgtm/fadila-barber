@@ -7,6 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="images/icon-192.png">
   <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="app.css?v=74">
 <link rel="stylesheet" href="club.css?v=3">
+<link rel="stylesheet" href="debts.css?v=1">
 </head>
 <body class="owner-page">
 
@@ -30,6 +31,10 @@
   <section id="ownerOverview" class="card owner-dashboard-panel owner-overview" data-owner-panel="overview" aria-labelledby="ownerOverviewTitle">
     <div class="owner-overview-heading"><div><h2 id="ownerOverviewTitle">نظرة عامة</h2><p id="ownerOverviewDate" class="muted"></p></div></div>
     <div class="owner-overview-stats">
+      <button id="debtOverviewButton" type="button" class="owner-overview-stat" data-overview-target="debts">
+        <span class="owner-overview-icon">₪</span><span class="owner-overview-stat-copy"><small>ديون العملاء</small><span id="debtOverviewCount">جارٍ التحميل…</span></span>
+        <strong id="debtOverview" dir="ltr">—</strong>
+      </button>
       <button type="button" class="owner-overview-stat" data-overview-target="appointments" aria-label="فتح مواعيد اليوم">
         <span class="owner-overview-icon" aria-hidden="true">▣</span><span class="owner-overview-stat-copy"><small>مواعيد اليوم</small><strong id="overviewTodayCount">0</strong></span>
       </button>
@@ -57,6 +62,13 @@
       <time id="overviewNextTime"></time>
     </article>
   </section>
+  <section class="card owner-dashboard-panel hidden" data-owner-panel="debts" id="debtPanel">
+    <div class="debt-head"><h2>ديون العملاء</h2><button id="addDebt" type="button" class="compact" disabled data-debt-op="choose">＋ إضافة دين</button></div>
+    <div class="debt-sum"><span>إجمالي الديون<br><small id="debtCount"></small></span><bdi id="debtTotal">—</bdi></div>
+    <label>البحث بالاسم أو الهاتف<input type="search" id="debtSearch" placeholder="اسم العميل أو رقم الهاتف" autocomplete="off"></label>
+    <div class="debt-tabs"><button data-debt-mode="due" aria-pressed="true">ديون مستحقة</button><button data-debt-mode="all" aria-pressed="false">كل الحسابات</button></div>
+    <div id="debtRows"></div>
+  </section>
   <section class="card owner-dashboard-panel hidden" data-owner-panel="revenue" id="ownerPanel-revenue" aria-labelledby="ownerRevenueTitle">
     <div class="section-heading"><h2 id="ownerRevenueTitle">ملخص الإيرادات</h2></div>
     <div class="owner-business-summary">
@@ -66,7 +78,8 @@
         <article><small>إجمالي الإيرادات</small><strong id="summaryMonthRevenue">₪0</strong></article>
         <article><small>المواعيد المحسوبة</small><strong id="summaryMonthBookings">0</strong></article>
       </div>
-      <p class="muted">الحساب يشمل المواعيد المؤكدة والمكتملة من أول الشهر إلى آخره، حسب أسعار الخدمات.</p>
+      <p class="muted">تُحسب المواعيد المؤكدة والمكتملة بالسعر الكامل بعد الخصم. للمواعيد المسجّلة كدين، تُحسب الدفعات فقط في يوم تسديدها، وتشمل الدفعات اليدوية.</p>
+      <p id="debtReceipts" class="muted"></p>
       <details id="dailyRevenueDetails" class="owner-daily-revenue">
         <summary>التفصيل اليومي للإيرادات</summary>
         <div id="dailyRevenueList" class="owner-daily-revenue-list"></div>
@@ -148,6 +161,10 @@
     </div>
   </section>
 </main>
+<dialog id="debtDialog" aria-labelledby="debtTitle" dir="rtl">
+  <header><h2 id="debtTitle"></h2><button id="debtClose" type="button" class="secondary compact">إغلاق</button></header>
+  <div id="debtBody"></div><p id="debtError" role="alert"></p>
+</dialog>
 <div id="ownerNavBackdrop" class="owner-nav-backdrop hidden"></div>
 <nav id="ownerNavDrawer" class="owner-nav-drawer" aria-label="خيارات الإدارة" aria-hidden="true">
   <div class="owner-nav-heading"><h2>خيارات الإدارة</h2><button id="ownerNavClose" class="owner-nav-close" type="button" aria-label="إغلاق القائمة">×</button></div>
@@ -155,6 +172,7 @@
   <span class="owner-nav-messages-icon" aria-hidden="true">✉</span><span class="owner-nav-messages-label">الرسائل</span><b id="ownerMessagesBadge" class="messages-badge hidden">0</b>
 </button>
   <button type="button" data-owner-target="overview"><span>⌂</span> نظرة عامة</button>
+  <button type="button" data-owner-target="debts"><span>₪</span> ديون العملاء</button>
   <button type="button" data-owner-target="revenue"><span>₪</span> ملخص الإيرادات</button>
   <button type="button" data-owner-target="feedback"><span>★</span> تقييمات العملاء</button>
   <button type="button" data-owner-target="appointments"><span>▣</span> المواعيد</button>
@@ -217,5 +235,5 @@
       </div>
     </section>
   </div>
-<script src="club.js?v=3"></script><script src="config.js?v=43"></script><script src="pwa.js?v=44"></script><script src="dashboard.js?v=82"></script>
+<script src="club.js?v=3"></script><script src="config.js?v=43"></script><script src="pwa.js?v=44"></script><script src="debts.js?v=1"></script><script src="dashboard.js?v=83"></script>
 </body></html>
