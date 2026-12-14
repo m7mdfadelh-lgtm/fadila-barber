@@ -1,6 +1,6 @@
 const Appointment = require('../models/Appointment');
 const pushService = require('../services/pushService');
-const { formatJerusalemDate } = require('../utils/timeZone');
+const { formatJerusalemDate, getAppointmentInstant } = require('../utils/timeZone');
 const { notifyForReleasedAppointment } = require('../services/waitlistService');
 
 function scope(req) {
@@ -38,9 +38,26 @@ exports.markCustomerArrived = async (req, res) => {
   if (req.user.role !== 'owner') return res.status(403).json({ success: false, error: 'هذه العملية متاحة لصاحب المحل فقط' });
   const appointment = await Appointment.findById(req.params.id);
   if (!appointment || appointment.status !== 'confirmed') return res.status(409).json({ success: false, error: 'لا يمكن تسجيل الوصول لهذا الموعد' });
-  appointment.customerArrivedAt = new Date();
-  await appointment.save();
-  res.json({ success: true, data: appointment });
+  const now = new Date();
+  const start = getAppointmentInstant(appointment);
+  if (!(start <= now) || appointment.date > now) {
+    return res.status(409).json({ error: 'لا يمكن إكمال الموعد قبل وقته' });
+  }
+  if (appointment.changeRequest?.status === 'pending') {
+    return res.status(409).json({ error: 'يرجى معالجة طلب تعديل الموعد أولاً' });
+  }
+  appointment.customerArrivedAt ??= now;
+  appointment.status = 'completed';
+  try {
+    await require('../services/club').applyChange(appointment, { redeem: req.body?.redeem === true });
+    res.json({ success: true, data: appointment });
+  } catch (error) {
+    if (error.club || error.name === 'VersionError') {
+      return res.status(409).json({ error: error.club ? error.message : 'تغير الموعد. حدّث الصفحة' });
+    }
+    console.error('Arrival failed:', error.message);
+    res.status(500).json({ error: 'تعذر تسجيل الوصول. حدّث الصفحة وتحقق من الموعد' });
+  }
 };
 
 exports.deleteAppointment = async (req, res) => {
