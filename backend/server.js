@@ -87,6 +87,7 @@ app.use((req, res, next) => {
 ======================== */
 app.use('/api/appointments', appointmentRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/debts', require('./routes/debtRoutes'));
 app.use('/api/club', require('./routes/clubRoutes'));
 // Backward compatibility for already-installed PWA versions.
 app.use('/api/admin', authRoutes);
