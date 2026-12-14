@@ -12,7 +12,7 @@ function setup(t, overrides={}) {
   const a={id:'booking', status:'confirmed', date:new Date('2025-01-01T10:00:00Z'),
     time:'12:00', service:'haircut', price:70, customer:'member',rewardIds:[],
     isModified:key=>key==='status',save:async()=>{},...overrides};
-  const user={stamps:9,rewards:[],isModified:()=>true,save:async()=>{}};
+  const user={_id:'member',name:'محمد مثال',stamps:9,rewards:[],isModified:()=>true,save:async()=>{}};
   const query=value=>({session:async()=>value});
   t.mock.method(Appointment,'findById',()=>Object.assign(Promise.resolve(a),query(a)));
   t.mock.method(club.Config,'findById',async()=>({loyalty:true,services:['cut'],target:10,discount:100}));
@@ -54,6 +54,7 @@ for(const changes of [{price:0},{service:'other'},{customer:null}]){
     assert.equal(await arrive(),200);
     assert.equal(a.status,'completed');
     assert.equal(user.stamps,9);
+    assert.equal(push.sendToUser.mock.callCount(),0);
   });
 }
 test('first arrival records a timestamp and one visit without issuing a reward',async t=>{
@@ -65,4 +66,34 @@ test('first arrival records a timestamp and one visit without issuing a reward',
   assert.equal(await arrive(),409);
   assert.equal(user.stamps,1);
   assert.equal(user.rewards.length,0);
+});
+
+for(const [visit,title,body] of [
+  [4,'شكراً لزيارتك محمد ❤️','تمت إضافة نقطة ✂️ رصيدك 4/10\nباقي 6 حلاقات لهديتك 🎁'],
+  [9,'اقتربت من هديتك محمد 😍','رصيدك 9/10 ✂️ باقي حلاقة واحدة!'],
+  [10,'مبروك محمد 🎉','أكملت 10 حلاقات، حلاقتك القادمة مجاناً! 🎁']
+]) {
+  test('visit '+visit+' sends the customer one personalized message',async t=>{
+    const {user,arrive}=setup(t);
+    user.stamps=visit-1;
+    assert.equal(await arrive(),200);
+    assert.equal(await arrive(),409);
+    const calls=push.sendToUser.mock.calls;
+    assert.equal(calls.length,1);
+    assert.deepEqual(calls[0].arguments,['member',{title,body,tag:'progress-booking',url:'./index.html#club'}]);
+    assert.equal(push.sendToOwners.mock.callCount(),visit===10?1:0);
+  });
+}
+
+test('manual balance changes do not claim a visit',async t=>{
+  const {user}=setup(t);
+  await club.progress(user,0,'manual',{target:10});
+  assert.equal(push.sendToUser.mock.calls[0].arguments[1].body,'9 / 10');
+});
+
+test('a custom campaign uses the configured target and discount',async t=>{
+  const {user}=setup(t);
+  user.stamps=0;
+  await club.progress(user,1,'custom',{target:5,discount:50},{visit:true});
+  assert.equal(push.sendToUser.mock.calls[0].arguments[1].body,'أكملت 5 حلاقات، لك خصم 50% على حلاقتك القادمة! 🎁');
 });
