@@ -111,11 +111,11 @@ function visitMessage(user,count,c) {
   const left=remaining===2?'حلاقتان':remaining+(remaining<=10?' حلاقات':' حلاقة');
   return {title:'شكراً لزيارتك'+name+' ❤️',body:'تمت إضافة نقطة ✂️ رصيدك '+balance+'\nباقي '+left+' لهديتك 🎁'};
 }
-async function progress(user,count,tag,c,{visit=false}={}) {
+async function progress(user,count,tag,c,{visit=false,notifyCustomer=true}={}) {
   const message=visit?visitMessage(user,count,c):{
     title:'بطاقة الزيارات',body:count?'اكتملت البطاقة! لديك مكافأة جديدة':user.stamps+' / '+c.target
   };
-  await notify(user._id,message.title,message.body,'progress-'+tag);
+  if(notifyCustomer) await notify(user._id,message.title,message.body,'progress-'+tag);
   if(count) await notify(null,'اكتملت بطاقة الزيارات',user.name,'earned-'+tag);
 }
 function quote(rewards,price) {
@@ -143,7 +143,7 @@ async function reserve(appointment,ids,service) {
   });
   return appointment;
 }
-async function applyChange(a,{redeem=false,remove=false}={}) {
+async function applyChange(a,{redeem=false,remove=false,notifyCustomer=true}={}) {
   const reserved=a.rewardIds.length>0;
   const completed=a.status==='completed';
   if(a.clubSettled && (remove || !completed || a.isModified('service') || a.isModified('date') || a.isModified('time'))) fail('تم إغلاق الموعد. عدّل الرصيد من نادي العملاء');
@@ -193,6 +193,6 @@ async function applyChange(a,{redeem=false,remove=false}={}) {
     if(remove) await current.deleteOne({session});
     else await a.save({session});
   },{maxCommitTimeMS:10000});
-  if(notice) await progress(notice.user,notice.count,a.id,c,{visit:true});
+  if(notice) await progress(notice.user,notice.count,a.id,c,{visit:true,notifyCustomer});
 }
 module.exports={Config,settings,shift,anniversary,validBirth,formatGreeting,notify,birthNotice,checkBirthday,daily,state,allowed,enabled,award,progress,quote,reserve,applyChange};
