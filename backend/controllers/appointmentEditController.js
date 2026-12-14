@@ -52,9 +52,13 @@ exports.updateAppointment = async (req, res) => {
       appointment.changeRequest.status = 'adjusted';
       appointment.changeRequest.resolvedAt = new Date();
     }
-    await require('../services/club').applyChange(appointment,{redeem:req.body.redeem===true});
+    const notifyCustomer = req.body.notifyCustomer !== false;
+    await require('../services/club').applyChange(appointment,{redeem:req.body.redeem===true,notifyCustomer});
     if (previous.status !== 'cancelled' && status === 'cancelled') {
       notifyForReleasedAppointment(appointment).catch((error) => console.error('Waitlist release failed:', error));
+    }
+    if (!notifyCustomer) {
+      return res.json({ success: true, data: appointment, pushNotificationSent: false });
     }
     let title = 'تم تحديث موعدك';
     if (status === 'cancelled') title = 'تم إلغاء موعدك';
