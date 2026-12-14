@@ -95,8 +95,27 @@ function award(user,c) {
   user.stamps%=c.target;
   return count;
 }
-async function progress(user,count,tag,c) {
-  await notify(user._id,'بطاقة الزيارات',count?'اكتملت البطاقة! لديك مكافأة جديدة':user.stamps+' / '+c.target,'progress-'+tag);
+function visitMessage(user,count,c) {
+  const first=String(user.name || '').trim().split(/\s+/)[0];
+  const name=first?' '+first:'';
+  const balance=user.stamps+'/'+c.target;
+  const remaining=c.target-user.stamps;
+  if(count) {
+    const reward=c.discount===100?'حلاقتك القادمة مجاناً!':'لك خصم '+c.discount+'% على حلاقتك القادمة!';
+    const completed=c.target>=3 && c.target<=10?c.target+' حلاقات':'بطاقتك';
+    return {title:'مبروك'+name+' 🎉',body:'أكملت '+completed+'، '+reward+' 🎁'};
+  }
+  if(remaining===1) {
+    return {title:'اقتربت من هديتك'+name+' 😍',body:'رصيدك '+balance+' ✂️ باقي حلاقة واحدة!'};
+  }
+  const left=remaining===2?'حلاقتان':remaining+(remaining<=10?' حلاقات':' حلاقة');
+  return {title:'شكراً لزيارتك'+name+' ❤️',body:'تمت إضافة نقطة ✂️ رصيدك '+balance+'\nباقي '+left+' لهديتك 🎁'};
+}
+async function progress(user,count,tag,c,{visit=false}={}) {
+  const message=visit?visitMessage(user,count,c):{
+    title:'بطاقة الزيارات',body:count?'اكتملت البطاقة! لديك مكافأة جديدة':user.stamps+' / '+c.target
+  };
+  await notify(user._id,message.title,message.body,'progress-'+tag);
   if(count) await notify(null,'اكتملت بطاقة الزيارات',user.name,'earned-'+tag);
 }
 function quote(rewards,price) {
@@ -174,6 +193,6 @@ async function applyChange(a,{redeem=false,remove=false}={}) {
     if(remove) await current.deleteOne({session});
     else await a.save({session});
   },{maxCommitTimeMS:10000});
-  if(notice) await progress(notice.user,notice.count,a.id,c);
+  if(notice) await progress(notice.user,notice.count,a.id,c,{visit:true});
 }
 module.exports={Config,settings,shift,anniversary,validBirth,formatGreeting,notify,birthNotice,checkBirthday,daily,state,allowed,enabled,award,progress,quote,reserve,applyChange};
