@@ -1,3 +1,54 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f4ea8"><meta name="apple-mobile-web-app-capable" content="yes"><title>دخول صاحب المحل</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="images/icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="app.css?v=39"></head><body>
-<main class="app-shell"><header class="app-header"><img src="images/Logo.png"><h1>دخول صاحب المحل</h1></header><section class="card"><label>اسم المستخدم<input id="username" autocomplete="username"></label><label>كلمة المرور<input id="password" type="password" autocomplete="current-password"></label><button id="login">دخول</button><p id="message" class="message"></p></section></main>
-<script src="config.js?v=38"></script><script src="pwa.js?v=44"></script><script>const API=window.FADILA_API_URL;document.getElementById('login').onclick=async()=>{const r=await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:username.value,password:password.value})}),d=await r.json();if(!r.ok||d.user?.role!=='owner'){message.textContent=d.error||'هذا الحساب ليس حساب صاحب المحل';message.className='message error';return}localStorage.setItem('token',d.token);location.href='dashboard.html'};</script></body></html>
+<main class="app-shell"><header class="app-header"><img src="images/Logo.png"><h1>دخول صاحب المحل</h1></header>
+<form class="card" id="adminLogin" method="post">
+  <label>اسم المستخدم<input id="username" autocomplete="username" autocapitalize="none" required></label>
+  <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
+  <button id="login" type="submit">دخول</button>
+  <p id="message" class="message" role="status" aria-live="polite"></p>
+</form></main>
+<script src="config.js?v=38"></script>
+<script src="pwa.js?v=44"></script>
+<script>
+const form = document.getElementById('adminLogin');
+const button = document.getElementById('login');
+const feedback = document.getElementById('message');
+function showError(text) {
+  feedback.className = 'message error';
+  feedback.textContent = text;
+}
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (button.disabled) return;
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  if (!username || !password) return showError('أدخل اسم المستخدم وكلمة المرور');
+  if (!window.FADILA_API_URL) return showError('تعذر تحميل إعدادات الاتصال. حدّث الصفحة.');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  button.disabled = true;
+  button.textContent = 'جارٍ تسجيل الدخول…';
+  feedback.className = 'message';
+  feedback.textContent = '';
+  try {
+    const response = await fetch(window.FADILA_API_URL + '/auth/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username,password}), signal:controller.signal
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) return showError(data?.error || 'لم يستجب الخادم كما هو متوقع. حاول مجددًا.');
+    if (data.user?.role !== 'owner' || !data.token) return showError('هذا الحساب ليس حساب صاحب المحل');
+    try {
+      localStorage.setItem('token', data.token);
+    } catch {
+      return showError('تعذر حفظ تسجيل الدخول. اسمح بتخزين بيانات الموقع في المتصفح.');
+    }
+    location.href = 'dashboard.html';
+  } catch {
+    showError(controller.signal.aborted ? 'انتهت مهلة الاتصال. حاول مجددًا.' : 'تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت ثم حاول مجددًا.');
+  } finally {
+    clearTimeout(timeout);
+    button.disabled = false;
+    button.textContent = 'دخول';
+  }
+});
+</script></body></html>
