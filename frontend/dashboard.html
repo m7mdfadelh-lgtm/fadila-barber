@@ -170,13 +170,31 @@
   <button type="button" data-owner-target="gallery"><span>▧</span> معرض الأعمال</button>
   <button id="logout" class="owner-nav-logout" type="button"><span aria-hidden="true">↪</span> تسجيل الخروج</button>
 </nav>
+<style>
+#notifyChoice {width:min(92vw,390px);box-sizing:border-box;margin:auto;padding:22px;border:0;border-radius:20px;color:#102e50;background:#fff;box-shadow:0 16px 48px #071f4333}
+#notifyChoice::backdrop {background:rgba(7,26,51,.55)}
+#notifyChoice form {display:grid;gap:10px;text-align:start}
+#notifyChoice h2 {font-size:1.2rem;line-height:1.5;margin:0}
+#notifyChoice p {font-size:.95rem;line-height:1.6;color:#45617c;margin:0 0 6px}
+#notifyChoice button {width:100%;min-height:46px;margin:0}
+#notifyChoice .back {background:transparent;color:#42556b;border:0;box-shadow:none}
+</style>
+<dialog id="notifyChoice" aria-labelledby="notifyTitle" aria-describedby="notifyDescription">
+  <form method="dialog">
+    <h2 id="notifyTitle">هل تريد إشعار العميل بالتعديل؟</h2>
+    <p id="notifyDescription"></p>
+    <button value="send" type="submit">حفظ وإرسال إشعار</button>
+    <button value="silent" type="submit" class="secondary">حفظ بدون إشعار</button>
+    <button value="cancel" type="submit" class="back" autofocus>العودة للتعديل</button>
+  </form>
+</dialog>
 <div id="timelineModal" class="timeline-modal hidden" role="dialog" aria-modal="true" aria-labelledby="timelineTitle">
   <div class="timeline-modal-card">
     <div class="timeline-modal-header"><div><h2 id="timelineTitle">تعديل الخط الزمني</h2><p id="timelineDateLabel" class="muted"></p></div><button id="closeTimeline" class="secondary compact" type="button">إغلاق</button></div>
-    <p class="timeline-help">اسحب الموعد لتغيير الساعة بفواصل 5 دقائق، أو اسحب الحافة السفلية لتغيير مدة الموعد. يمكنك ترتيب عدة تغييرات ثم تأكيد إرسالها من أسفل النافذة.</p>
+    <p class="timeline-help">اسحب الموعد لتغيير الساعة بفواصل 5 دقائق، أو اسحب الحافة السفلية لتغيير مدة الموعد. يمكنك ترتيب عدة تغييرات ثم اختيار حفظها مع إشعار العملاء أو بدونه.</p>
     <div id="timelineScroll" class="timeline-scroll"><div id="timelineGrid" class="timeline-grid"></div></div>
     <div id="moveDatePanel" class="timeline-move-date-panel hidden"><div><strong id="moveDateCustomer"></strong><span>اختر التاريخ الجديد</span></div><label>التاريخ الجديد<input id="moveDateInput" type="date"></label><div class="timeline-move-date-actions"><button id="confirmMoveDate" type="button">تأكيد النقل</button><button id="cancelMoveDate" class="secondary" type="button">إلغاء</button></div></div>
-    <div class="timeline-footer"><p id="timelineMessage" class="message"></p><button id="applyTimelineChanges" class="hidden" type="button">تأكيد التغييرات وإرسال الإشعارات</button></div>
+    <div class="timeline-footer"><p id="timelineMessage" class="message"></p><button id="applyTimelineChanges" class="hidden" type="button">حفظ التغييرات</button></div>
   </div>
 </div>
 <div id="ownerMessagesPanel" class="owner-messages-panel hidden" role="dialog" aria-modal="true" aria-labelledby="ownerMessagesTitle"><div class="owner-messages-card"><div class="owner-messages-header"><h2 id="ownerMessagesTitle">رسائل صاحب المحل</h2><div class="owner-messages-header-actions"><button id="closeOwnerMessages" class="secondary compact" type="button">إغلاق</button></div></div><div id="messageBulkBar" class="message-bulk-bar hidden"><label><input id="selectAllMessages" type="checkbox"> اختيار الكل</label><span id="selectedMessagesCount">0 محددة</span><button id="deleteSelectedMessages" type="button" class="danger compact" disabled>حذف المحدد</button></div><div id="ownerMessagesList" class="messages-list"></div></div></div>
@@ -199,5 +217,5 @@
       </div>
     </section>
   </div>
-<script src="club.js?v=3"></script><script src="config.js?v=43"></script><script src="pwa.js?v=44"></script><script src="dashboard.js?v=81"></script>
+<script src="club.js?v=3"></script><script src="config.js?v=43"></script><script src="pwa.js?v=44"></script><script src="dashboard.js?v=82"></script>
 </body></html>
