@@ -29,6 +29,7 @@ const app = express();
 const allowedOrigins = [
   process.env.FRONTEND_URL,
   'https://fadila-barber.netlify.app',
+  'https://m7mdfadelh-lgtm.github.io',
   'http://localhost:5500',
   'http://localhost:8080',
   'http://localhost:8088',
