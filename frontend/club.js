@@ -57,9 +57,10 @@ const Club = (() => {
     try { member=await api('/club'); }
     catch {member=null; booking();panel.classList.remove('hidden');panel.textContent='تعذر تحميل المكافآت، حدّث الصفحة للمحاولة مجدداً';return;}
     panel.classList.toggle('hidden',!member.loyalty&&!member.rewards.length&&!member.birthdayRule);
+    const months=member.stampMonths||4;
     panel.innerHTML=member.loyalty?`<h2>بطاقة الزيارات</h2><progress max="${member.target}" value="${member.stamps}"></progress>
       <strong>${member.stamps} من ${member.target} · متبقّي ${Math.max(0,member.target-member.stamps)} للحصول على ${member.discount===100?'خدمة مجانية':'خصم '+member.discount+'%'}</strong>
-      <small>✂️ اجمع ${member.target} حلاقات خلال 4 أشهر. تنتهي صلاحية كل نقطة بعد 4 أشهر من تاريخ الحلاقة.</small>
+      <small>✂️ اجمع ${member.target} حلاقات خلال ${months} أشهر. تُحسب المدة لكل نقطة من تاريخ الحلاقة.</small>
       ${member.oldestValidThrough?'<small>أقدم نقطة صالحة حتى '+date(member.oldestValidThrough)+'</small>':''}`:'';
     const rule=member.birthdayRule;
     if(rule) panel.insertAdjacentHTML('beforeend',`<details class="club-item"><summary>🎂 شروط هدية عيد الميلاد</summary>
