@@ -43,7 +43,7 @@ const Club = (() => {
     function total(event) {
       const current=matching.find(r=>r._id===event?.target.value);
       if(current && event.target.checked) for(const input of box.querySelectorAll('input')) {
-        if(input!==event.target && (!member.stack || matching.find(r=>r._id===input.value).kind===current.kind)) input.checked=false;
+        if(input!==event.target && (!member.stack || current.percent===100 || matching.find(r=>r._id===input.value).percent===100 || matching.find(r=>r._id===input.value).kind===current.kind)) input.checked=false;
       }
       const ids=selectedIds();
       const price=matching.filter(r=>ids.includes(r._id)).reduce((v,r)=>Math.round(v*(100-r.percent))/100,service.price);
@@ -56,9 +56,13 @@ const Club = (() => {
     const panel=get('club');
     try { member=await api('/club'); }
     catch {member=null; booking();panel.classList.remove('hidden');panel.textContent='تعذر تحميل المكافآت، حدّث الصفحة للمحاولة مجدداً';return;}
-    panel.classList.toggle('hidden',!member.loyalty&&!member.rewards.length);
+    panel.classList.toggle('hidden',!member.loyalty&&!member.rewards.length&&!member.birthdayRule);
     panel.innerHTML=member.loyalty?`<h2>بطاقة الزيارات</h2><progress max="${member.target}" value="${member.stamps}"></progress>
       <strong>${member.stamps} من ${member.target} · متبقّي ${Math.max(0,member.target-member.stamps)} للحصول على ${member.discount===100?'خدمة مجانية':'خصم '+member.discount+'%'}</strong>`:'';
+    const rule=member.birthdayRule;
+    if(rule) panel.insertAdjacentHTML('beforeend',`<details class="club-item"><summary>🎂 شروط هدية عيد الميلاد</summary>
+      <p>خصم ${rule.percent}% لمرة واحدة لمدة ${rule.days} أيام من يوم ميلادك.</p>
+      <p>يلزم إتمام ${rule.visits} حلاقات مع تأكيد الحضور خلال الأشهر السابقة لعيد ميلادك (${rule.months})، منها حلاقة واحدة على الأقل في آخر ${rule.recent} يوماً. لا تُجمع الهدية مع الحلاقة المجانية.</p></details>`);
     for(const r of member.rewards) {
       const card=document.createElement('article');
       card.className='club-item';
@@ -111,6 +115,45 @@ const Club = (() => {
     const ready=customers.filter(u=>u.rewards.some(r=>['selected','available'].includes(r.state)));
     const near=customers.filter(u=>u.active && u.stamps>0 && u.stamps>=c.target-2);
     const names=list=>list.map(u=>escape(u.name)).join('، ') || '—';
+    const year=Number(data.day.slice(0,4));
+    const issued=u=>u.rewards.find(r=>r.kind==='birthday' && r.year===year);
+    const monthly=customers.filter(u=>u.active && u.review).sort((a,b)=>a.birthday.localeCompare(b.birthday));
+    const eligible=u=>issued(u)||u.review.eligible;
+    function giftActions(u) {
+      if(!c.birthday || !u.active || !u.birthDate) return '';
+      const r=issued(u);
+      if(r) return '<small>هدية '+year+' · '+status[r.state]+' · '+r.percent+'%</small>';
+      const wish=u.birthday===data.day && !u.review?.eligible;
+      return `<div class="birthday-actions">
+        <button type="button" class="secondary" data-gift="grant" data-member="${u._id}">منح هدية الآن</button>
+        ${wish?(u.plainWishYear===year?'<small>تم إرسال التهنئة</small>':'<button type="button" data-gift="wish" data-member="'+u._id+'">تهنئة فقط</button>'):''}
+      </div>`;
+    }
+    function drawBirthdays(){
+      const list=monthly.filter(u=>!get('eligibleOnly').checked||eligible(u));
+      get('birthdayList').innerHTML=list.map(u=>`<article class="club-item">
+        <strong>${escape(u.name)} · ${date(u.birthday)}</strong>
+        <small>${u.birthday>data.day?'تقديري · ':''}${issued(u)?'مُنحت الهدية':u.review.eligible?'مستحق':'غير مستحق'} · ${u.review.count} / ${c.birthdayVisits} حلاقات</small>
+        <small>آخر حلاقة في الفترة · ${date(u.review.last)||'—'}</small>
+        ${giftActions(u)}</article>`).join('')||'<p>لا توجد نتائج</p>';
+    }
+    panel.onclick=async event=>{
+      const button=event.target.closest('[data-gift]');
+      if(!button)return;
+      const u=customers.find(u=>u._id===button.dataset.member);
+      const action=button.dataset.gift;
+      const who=u.name+' · '+u.phone;
+      if(action==='wish' && !confirm('إرسال تهنئة دون خصم إلى '+who+'؟\n'+u.greeting))return;
+      if(action==='grant' && !confirm('منح '+who+' خصم '+c.percent+'% بدءاً من اليوم لمدة '+c.days+' أيام؟\nستُحتسب هدية سنة '+year+' ولن تتكرر في عيد الميلاد.'))return;
+      const notify=action==='grant' && confirm('إرسال إشعار بالهدية؟ عند الإلغاء ستظهر في حساب العميل دون إشعار أو تذكير.');
+      button.disabled=true;
+      try {
+        await send('birthday/'+u._id,{day:data.day,action,notify,percent:c.percent,days:c.days},'POST');
+        await owner({section:button.closest('details').id,customer:button.closest('#clubDetails')?u._id:null,
+          query:get('clubSearch').value,only:get('eligibleOnly').checked});
+        alert(action==='grant'?'تم منح الهدية':'تم تسجيل التهنئة');
+      }catch(error){alert(error.message);button.disabled=false}
+    };
     const section=(id,title)=>`<details name="clubSections" id="${id}"><summary>${title}</summary><div class="club-body">`;
     const end='</div></details>';
     const settingsEnd=`<button type="submit">حفظ إعدادات النادي</button>${end}`;
@@ -123,13 +166,21 @@ const Club = (() => {
         ${section('clubGift','إعدادات هدية عيد الميلاد')}
         ${toggle('birthday','تفعيل هدية عيد الميلاد')}
         <div class="grid-two">${number('percent','الخصم %',100)}${number('days','مدة الهدية بالأيام',365)}</div>
+        <h3>شروط الاستحقاق</h3>
+        <div class="grid-two">${number('birthdayVisits','الحد الأدنى للحلاقات',100)}${number('birthdayMonths','الفترة بالأشهر',36)}</div>
+        ${number('birthdayRecent','آخر حلاقة خلال عدد أيام',365)}
+        <small>تُحتسب خدمات بطاقة الزيارات المكتملة مع تأكيد الحضور قبل يوم الميلاد. يشمل العدّ الحلاقة المجانية.</small>
         ${choices('birthdayServices')}
         ${number('advance','تذكير الإدارة قبل عيد الميلاد بالأيام',60,0)}
-        ${toggle('stack','السماح بدمج الهدية مع مكافأة الزيارات بالتتابع')}${settingsEnd}
+        ${toggle('stack','السماح بدمج الهدية مع مكافأة الزيارات باستثناء الحلاقة المجانية')}${settingsEnd}
         ${section('clubGreeting','نص التهنئة')}
         <label>نص التهنئة<textarea dir="auto" name="greeting" maxlength="400" rows="8" required>${escape(c.greeting)}</textarea></label>
         <small>{name} الاسم · {percent} الخصم · {days} المدة</small>${settingsEnd}
       </form>
+      ${section('clubMonthGifts','أعياد الميلاد هذا الشهر · '+monthly.filter(eligible).length+' من '+monthly.length)}
+        <small>${c.birthday?'يُحسم الاستحقاق تلقائياً يوم الميلاد. منح الهدية يدوياً يبدأ من اليوم.':'الهدية غير مفعّلة'}</small>
+        <label class="club-check"><input type="checkbox" id="eligibleOnly" ${restore.only===false?'':'checked'}>المستحقون ومن حصلوا على الهدية فقط</label>
+        <div id="birthdayList" class="club-body"></div>${end}
       ${section('clubBalance','رصيد العميل وتاريخ الميلاد')}
       <label>البحث بالاسم<input id="clubSearch" type="search" autocomplete="off" placeholder="اكتب اسم العميل أو جزءًا منه" aria-controls="clubResults"></label>
       <small role="status" id="clubMatches"></small>
@@ -146,6 +197,7 @@ const Club = (() => {
       <strong>مجموع الخصومات ₪${history.reduce((sum,a)=>sum+a.discountAmount,0).toFixed(2)}</strong>${end}
       ${section('clubHistory','سجل الخصومات')}
       ${history.map(a=>`<p>${escape(a.customerName)} · ${escape(a.service)} · ${new Date(a.date).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'})} · ₪${a.discountAmount}</p>`).join('') || 'لا توجد خصومات'}${end}`;
+    get('eligibleOnly').onchange=drawBirthdays;drawBirthdays();
     const config=get('clubConfig');
     const sections=[...panel.querySelectorAll('details')];
     function expand(current) {
@@ -181,7 +233,7 @@ const Club = (() => {
       const fields={greeting:form.get('greeting')};
       for(const k of ['loyalty','birthday','stack']) fields[k]=form.has(k);
       for(const k of ['services','birthdayServices']) fields[k]=form.getAll(k);
-      for(const k of ['target','discount','percent','advance','days']) fields[k]=Number(form.get(k));
+      for(const k of ['target','discount','percent','advance','days','birthdayVisits','birthdayMonths','birthdayRecent']) fields[k]=Number(form.get(k));
       try {await send('settings',fields);await owner({section:config.querySelector('details[open]')?.id});alert('تم حفظ الإعدادات');}catch(error){alert(error.message);}
     };
     const search=get('clubSearch'), results=get('clubResults');
@@ -210,6 +262,7 @@ const Club = (() => {
       get('clubMatches').textContent='';
 
       get('clubDetails').innerHTML=`<strong>${escape(u.name)} · <bdi dir="ltr">${escape(u.phone)}</bdi></strong>
+        ${giftActions(u)}
         <button class="secondary" id="clubChange">اختيار عميل آخر</button>
         <label>تاريخ الميلاد<input type="date" id="clubBirth" value="${escape(u.birthDate)}"></label>
         <label>عدد الزيارات<input id="clubStamps" type="number" min="0" max="${Math.max(c.target,u.stamps)}" value="${u.stamps}"></label>
