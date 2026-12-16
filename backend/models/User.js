@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
   active: { type: Boolean, default: true },
   birthDate: String,
   stamps: {type:Number,default:0,min:0},
-  advanceSent:String, birthdaySent:String,
+  advanceSent:String, birthdaySent:String, plainWishYear:Number,
   rewards:[{
     kind:{type:String,enum:['birthday','loyalty']}, year:Number, percent:Number, expires:String,
     service:String, serviceName:String, booking:mongoose.Schema.Types.ObjectId,
