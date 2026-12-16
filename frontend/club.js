@@ -58,7 +58,9 @@ const Club = (() => {
     catch {member=null; booking();panel.classList.remove('hidden');panel.textContent='تعذر تحميل المكافآت، حدّث الصفحة للمحاولة مجدداً';return;}
     panel.classList.toggle('hidden',!member.loyalty&&!member.rewards.length&&!member.birthdayRule);
     panel.innerHTML=member.loyalty?`<h2>بطاقة الزيارات</h2><progress max="${member.target}" value="${member.stamps}"></progress>
-      <strong>${member.stamps} من ${member.target} · متبقّي ${Math.max(0,member.target-member.stamps)} للحصول على ${member.discount===100?'خدمة مجانية':'خصم '+member.discount+'%'}</strong>`:'';
+      <strong>${member.stamps} من ${member.target} · متبقّي ${Math.max(0,member.target-member.stamps)} للحصول على ${member.discount===100?'خدمة مجانية':'خصم '+member.discount+'%'}</strong>
+      <small>✂️ اجمع ${member.target} حلاقات خلال 4 أشهر. تنتهي صلاحية كل نقطة بعد 4 أشهر من تاريخ الحلاقة.</small>
+      ${member.oldestValidThrough?'<small>أقدم نقطة صالحة حتى '+date(member.oldestValidThrough)+'</small>':''}`:'';
     const rule=member.birthdayRule;
     if(rule) panel.insertAdjacentHTML('beforeend',`<details class="club-item"><summary>🎂 شروط هدية عيد الميلاد</summary>
       <p>خصم ${rule.percent}% لمرة واحدة لمدة ${rule.days} أيام من يوم ميلادك.</p>
@@ -265,13 +267,14 @@ const Club = (() => {
         ${giftActions(u)}
         <button class="secondary" id="clubChange">اختيار عميل آخر</button>
         <label>تاريخ الميلاد<input type="date" id="clubBirth" value="${escape(u.birthDate)}"></label>
-        <label>عدد الزيارات<input id="clubStamps" type="number" min="0" max="${Math.max(c.target,u.stamps)}" value="${u.stamps}"></label>
+        <label>عدد الزيارات خلال 4 أشهر<input id="clubStamps" type="number" min="0" max="${Math.max(c.target,u.stamps)}" value="${u.stamps}"></label>
+        <small>تبدأ صلاحية النقاط المضافة يدوياً من اليوم، وعند التخفيض تُحذف الأقدم أولاً.</small>
         <button id="clubAdjust">حفظ التعديل</button>
         ${u.rewards.map(r=>`<p>${kind(r)} · ${status[r.state]} · ${escape(r.serviceName)} ${r.usedAt?new Date(r.usedAt).toLocaleDateString('ar'):''}</p>`).join('')}`;
       get('clubChange').onclick=()=>{filterCustomers();search.focus();search.select();};
       get('clubAdjust').onclick=async()=>{
         try {
-          await send('customer/'+u._id,{birthDate:get('clubBirth').value,stamps:get('clubStamps').valueAsNumber});
+          await send('customer/'+u._id,{birthDate:get('clubBirth').value,previousStamps:u.stamps,stamps:get('clubStamps').valueAsNumber});
           await owner({section:'clubBalance',query:search.value,customer:id}); alert('تم تحديث بيانات العميل');
         }catch(error){alert(error.message);}
       };
