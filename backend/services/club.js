@@ -17,7 +17,8 @@ const Config = mongoose.model('ClubConfig', new mongoose.Schema({
   _id: {type:String, default:'club'},
   loyalty: {type:Boolean,default:false}, birthday: {type:Boolean,default:false},
   target: {type:Number,default:10}, discount: {type:Number,default:100},
-  percent: {type:Number,default:30}, days: {type:Number,default:7},
+  birthdayVisits:{type:Number,default:6}, birthdayMonths:{type:Number,default:6}, birthdayRecent:{type:Number,default:60},
+  percent: {type:Number,default:25}, days: {type:Number,default:7},
   advance: {type:Number,default:3}, stack: {type:Boolean,default:false},
   services: [String], birthdayServices: [String],
   greeting: {type:String,default:greeting}
@@ -55,6 +56,49 @@ function notify(user,title,body,tag) {
 function birthNotice(user) {
   return notify(null,'تم تسجيل تاريخ الميلاد',user.name+' · '+user.birthDate,'birth-'+user.id+'-'+user.birthDate);
 }
+function monthsBefore(day,months) {
+  const [y,m,d]=day.split('-').map(Number);
+  const last=new Date(Date.UTC(y,m-months,0)).getUTCDate();
+  return new Date(Date.UTC(y,m-1-months,Math.min(d,last))).toISOString().slice(0,10);
+}
+
+// Use completed appointments rather than the stamp counter, which resets on redemption.
+function eligibility(dates,birthday,c) {
+  const from=monthsBefore(birthday,c.birthdayMonths);
+  const recent=shift(birthday,-c.birthdayRecent);
+  const visits=dates.filter(date=>date>=from && date<birthday);
+  const last=visits.sort().at(-1);
+  return {count:visits.length,last,eligible:visits.length>=c.birthdayVisits && last>=recent};
+}
+async function visitDates(ids,from,through,c) {
+  const result=new Map();
+  if(!ids.length || !c.services.length) return result;
+  const services=await require('../models/Service').find({_id:{$in:c.services}}).select('name').lean();
+  const rows=await Appointment.find({
+    customer:{$in:ids},status:'completed',customerArrivedAt:{$type:'date'},
+    service:{$in:services.map(s=>s.name)},
+    date:{$gte:new Date(shift(from,-1)),$lt:new Date(shift(through,1))}
+  }).select('customer date customerArrivedAt').lean();
+  for(const row of rows){
+    const key=String(row.customer), date=today(row.date);
+    if(date<from || date>through || today(row.customerArrivedAt)>through) continue;
+    if(!result.has(key)) result.set(key,[]);
+    result.get(key).push(date);
+  }
+  return result;
+}
+async function issueBirthday(user,c,day,send=true) {
+  const year=Number(day.slice(0,4));
+  const text=formatGreeting(user,c);
+  const reward={kind:'birthday',year,percent:c.percent,expires:shift(day,c.days-1),text,reminded:!send};
+  const result=await User.updateOne({_id:user._id,active:true,role:'customer',birthDate:user.birthDate,
+    'rewards.year':{$ne:year}},{$push:{rewards:reward},$inc:{__v:1}});
+  if(result.modifiedCount && send) await notify(user._id,'🎉 عيد ميلاد سعيد!',text,'club-birthday-'+year);
+  return Boolean(result.modifiedCount);
+}
+function plainWish(user){
+  return 'كل عام وأنت بخير يا '+user.name.trim().split(/\s+/)[0]+'! نتمنى لك سنة حلوة ❤️';
+}
 async function checkBirthday(user,c,day=today()) {
   if(!user.birthDate || !user.active) return;
   const year=Number(day.slice(0,4));
@@ -69,11 +113,9 @@ async function checkBirthday(user,c,day=today()) {
     if(marked.modifiedCount) await notify(null,'عيد ميلاد اليوم',user.name,'today-'+user.id+day);
   }
   if(!c.birthday) return;
-  if(day===date) {
-    const text=formatGreeting(user,c);
-    const reward={kind:'birthday',year,percent:c.percent,expires:shift(day,c.days-1),text};
-    const result=await User.updateOne({_id:user._id,birthDate:user.birthDate,'rewards.year':{$ne:year}},{$push:{rewards:reward},$inc:{__v:1}});
-    if(result.modifiedCount) await notify(user._id,'🎉 יום הולדת שמח!',text,'club-birthday-'+year);
+  if(day===date && !user.rewards.some(r=>r.year===year)) {
+    const visits=await visitDates([user._id],monthsBefore(day,c.birthdayMonths),day,c);
+    if(eligibility(visits.get(String(user._id))||[],day,c).eligible) await issueBirthday(user,c,day);
   }
   for(const r of user.rewards) {
     if(r.expires!==shift(day,1) || r.usedAt || r.reminded) continue;
@@ -128,7 +170,7 @@ async function reserve(appointment,ids,service) {
   await mongoose.connection.transaction(async session=>{
     const user=await User.findById(appointment.customer).session(session);
     const rewards=ids.map(id=>user.rewards.id(id));
-    if(rewards.length>1 && (!c.stack || rewards[0]?.kind===rewards[1]?.kind)) fail('لا يمكن الجمع بين المكافآت');
+    if(rewards.length>1 && (!c.stack || rewards.some(r=>r?.percent===100) || rewards[0]?.kind===rewards[1]?.kind)) fail('لا يمكن الجمع بين المكافآت');
     for(const r of rewards) {
       if(!r || !enabled(c,r) || !allowed(c,r).includes(service.id) || r.service!==service.id ||
         state(r)!=='selected' || (r.expires && today(appointment.date)>r.expires)) fail('المكافأة غير متاحة لهذه الخدمة أو التاريخ');
@@ -195,4 +237,4 @@ async function applyChange(a,{redeem=false,remove=false,notifyCustomer=true}={})
   },{maxCommitTimeMS:10000});
   if(notice) await progress(notice.user,notice.count,a.id,c,{visit:true,notifyCustomer});
 }
-module.exports={Config,settings,shift,anniversary,validBirth,formatGreeting,notify,birthNotice,checkBirthday,daily,state,allowed,enabled,award,progress,quote,reserve,applyChange};
+module.exports={monthsBefore,eligibility,visitDates,issueBirthday,plainWish,Config,settings,shift,anniversary,validBirth,formatGreeting,notify,birthNotice,checkBirthday,daily,state,allowed,enabled,award,progress,quote,reserve,applyChange};
