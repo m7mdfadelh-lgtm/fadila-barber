@@ -21,19 +21,24 @@ router.get('/',async(req,res)=>{
   const services=await Service.find().select('name price');
   const day=today();
   if(req.user.role==='owner'){
-    const customers=await User.find({role:'customer'}).select('name phone birthDate active stamps rewards').sort({name:1});
+    const customers=await User.find({role:'customer'}).select('name phone birthDate active stamps rewards plainWishYear').sort({name:1});
     const year=Number(day.slice(0,4));
+    const from=club.monthsBefore(day.slice(0,8)+'01',config.birthdayMonths);
+    const visits=await club.visitDates(customers.filter(u=>u.active&&u.birthDate).map(u=>u._id),from,day,config);
     const history=await Appointment.find({clubSettled:true,'rewardIds.0':{$exists:true}}).select('customerName service price discountAmount date').sort({date:-1});
     return res.json({config,services,day,history,customers:customers.map(u=>{
       let next=u.birthDate && club.anniversary(u.birthDate,year);
       if(next && next<day) next=club.anniversary(u.birthDate,year+1);
-      return {...u.toObject(),next,greeting:club.formatGreeting(u,config),
+      const birthday=u.birthDate && club.anniversary(u.birthDate,year);
+      const review=birthday?.slice(0,7)===day.slice(0,7)
+        ?club.eligibility(visits.get(u.id)||[],birthday,config):null;
+      return {...u.toObject(),next,birthday,review,greeting:club.plainWish(u),
         rewards:u.rewards.map(r=>({...r.toObject(),state:club.state(r,day)}))};
     })});
   }
   await club.checkBirthday(req.user,config,day);
   const user=await User.findById(req.user._id);
-  res.json({loyalty:config.loyalty,stamps:user.stamps,target:config.target,discount:config.discount,stack:config.stack,
+  res.json({birthdayRule:config.birthday?{visits:config.birthdayVisits,months:config.birthdayMonths,recent:config.birthdayRecent,percent:config.percent,days:config.days}:null,loyalty:config.loyalty,stamps:user.stamps,target:config.target,discount:config.discount,stack:config.stack,
     rewards:user.rewards.filter(r=>club.enabled(config,r) && !['expired','used'].includes(club.state(r,day))).map(r=>({
       ...r.toObject(),state:club.state(r,day),choices:services.filter(s=>club.allowed(config,r).includes(s.id))
     }))});
@@ -46,13 +51,18 @@ router.put('/settings',ownerOnly,async(req,res)=>{
     if(!Number.isInteger(body[k])||body[k]<min||body[k]>max) return res.status(400).json({error:'تحقق من الأعداد والنسب'});
     fields[k]=body[k];
   }
+  for(const [key,max] of [['birthdayVisits',100],['birthdayMonths',36],['birthdayRecent',365]]){
+    if(body[key]===undefined) continue;
+    if(!Number.isInteger(body[key])||body[key]<1||body[key]>max) return res.status(400).json({error:'تحقق من شروط الهدية'});
+    fields[key]=body[key];
+  }
   const ids=new Set((await Service.find()).map(s=>s.id));
   for(const key of ['services','birthdayServices']){
     if(!Array.isArray(body[key])||body[key].some(id=>!ids.has(id))) return res.status(400).json({error:'خدمة غير صالحة'});
     fields[key]=body[key];
   }
   for(const key of ['loyalty','birthday','stack']) fields[key]=body[key]===true;
-  if((fields.loyalty&&!fields.services.length)||(fields.birthday&&!fields.birthdayServices.length)) return res.status(400).json({error:'اختر الخدمات المشاركة لكل عرض مفعّل'});
+  if(((fields.loyalty||fields.birthday)&&!fields.services.length)||(fields.birthday&&!fields.birthdayServices.length)) return res.status(400).json({error:'اختر الخدمات المشاركة لكل عرض مفعّل'});
   fields.greeting=String(body.greeting||'').trim();
   if(!fields.greeting || fields.greeting.length>400) return res.status(400).json({error:'أدخل رسالة حتى 400 حرف'});
   await club.Config.findByIdAndUpdate('club',{$set:fields},{upsert:true});
@@ -72,6 +82,28 @@ router.put('/customer/:id',ownerOnly,async(req,res)=>{
   const earned=adjusted?club.award(user,c):0;
   await user.save();
   if(adjusted) await club.progress(user,earned,user.id+'-'+user.__v,c);
+  res.json({success:true});
+});
+
+router.post('/birthday/:id',ownerOnly,async(req,res)=>{
+  const day=today(),year=Number(day.slice(0,4));
+  const c=await club.settings();
+  const user=await User.findOne({_id:req.params.id,role:'customer',active:true});
+  if(!user?.birthDate || !c.birthday || req.body.day!==day || user.rewards.some(r=>r.year===year))
+    return res.status(409).json({error:'الهدية غير متاحة أو مُنحت سابقاً. حدّث الصفحة.'});
+  if(req.body.action==='grant'){
+    if(req.body.percent!==c.percent || req.body.days!==c.days || !c.birthdayServices.length ||
+      typeof req.body.notify!=='boolean' || !await club.issueBirthday(user,c,day,req.body.notify))
+      return res.status(409).json({error:'تغيّرت البيانات أو مُنحت الهدية مسبقاً'});
+  }else if(req.body.action==='wish' && club.anniversary(user.birthDate,year)===day){
+    const visits=await club.visitDates([user._id],club.monthsBefore(day,c.birthdayMonths),day,c);
+    if(club.eligibility(visits.get(user.id)||[],day,c).eligible)
+      return res.status(409).json({error:'العميل مستحق للهدية'});
+    const result=await User.updateOne({_id:user._id,active:true,birthDate:user.birthDate,plainWishYear:{$ne:year},
+      'rewards.year':{$ne:year}},{$set:{plainWishYear:year}});
+    if(!result.modifiedCount) return res.status(409).json({error:'تمت التهنئة مسبقاً'});
+    await club.notify(user._id,'🎂 عيد ميلاد سعيد',club.plainWish(user),'plain-wish-'+year);
+  }else return res.status(400).json({error:'طلب غير صالح'});
   res.json({success:true});
 });
 
