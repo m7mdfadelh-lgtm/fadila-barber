@@ -21,7 +21,8 @@ router.get('/',async(req,res)=>{
   const services=await Service.find().select('name price');
   const day=today();
   if(req.user.role==='owner'){
-    const customers=await User.find({role:'customer'}).select('name phone birthDate active stamps rewards plainWishYear').sort({name:1});
+    const customers=await User.find({role:'customer'}).select('name phone birthDate active stamps stampDays rewards plainWishYear').sort({name:1});
+    await club.syncCards(customers,day);
     const year=Number(day.slice(0,4));
     const from=club.monthsBefore(day.slice(0,8)+'01',config.birthdayMonths);
     const visits=await club.visitDates(customers.filter(u=>u.active&&u.birthDate).map(u=>u._id),from,day,config);
@@ -32,13 +33,15 @@ router.get('/',async(req,res)=>{
       const birthday=u.birthDate && club.anniversary(u.birthDate,year);
       const review=birthday?.slice(0,7)===day.slice(0,7)
         ?club.eligibility(visits.get(u.id)||[],birthday,config):null;
-      return {...u.toObject(),next,birthday,review,greeting:club.plainWish(u),
+      const {stampDays,...profile}=u.toObject();
+      return {...profile,next,birthday,review,greeting:club.plainWish(u),
         rewards:u.rewards.map(r=>({...r.toObject(),state:club.state(r,day)}))};
     })});
   }
   await club.checkBirthday(req.user,config,day);
   const user=await User.findById(req.user._id);
-  res.json({birthdayRule:config.birthday?{visits:config.birthdayVisits,months:config.birthdayMonths,recent:config.birthdayRecent,percent:config.percent,days:config.days}:null,loyalty:config.loyalty,stamps:user.stamps,target:config.target,discount:config.discount,stack:config.stack,
+  await club.syncCards([user],day);
+  res.json({stampMonths:club.STAMP_MONTHS,oldestValidThrough:user.stamps?club.validThrough(user.stampDays[0]):null,birthdayRule:config.birthday?{visits:config.birthdayVisits,months:config.birthdayMonths,recent:config.birthdayRecent,percent:config.percent,days:config.days}:null,loyalty:config.loyalty,stamps:user.stamps,target:config.target,discount:config.discount,stack:config.stack,
     rewards:user.rewards.filter(r=>club.enabled(config,r) && !['expired','used'].includes(club.state(r,day))).map(r=>({
       ...r.toObject(),state:club.state(r,day),choices:services.filter(s=>club.allowed(config,r).includes(s.id))
     }))});
@@ -75,10 +78,14 @@ router.put('/customer/:id',ownerOnly,async(req,res)=>{
   const {birthDate,stamps}=req.body;
   const c=await club.settings();
   if((birthDate||user.birthDate)&&!club.validBirth(birthDate)) return res.status(400).json({error:'تاريخ غير صالح'});
+  const day=today();
+  await club.syncCards([user],day);
+  if(req.body.previousStamps!==undefined && req.body.previousStamps!==user.stamps)
+    return res.status(409).json({error:'تغيّر الرصيد. حدّث الصفحة قبل التعديل'});
   if(!Number.isInteger(stamps)||stamps<0||stamps>Math.max(user.stamps,c.target)) return res.status(400).json({error:'تحقق من عدد الزيارات'});
   const adjusted=user.stamps!==stamps;
   if(birthDate) user.birthDate=birthDate;
-  user.stamps=stamps;
+  club.adjustCard(user,stamps,day);
   const earned=adjusted?club.award(user,c):0;
   await user.save();
   if(adjusted) await club.progress(user,earned,user.id+'-'+user.__v,c);
