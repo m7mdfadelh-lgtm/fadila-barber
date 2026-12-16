@@ -11,6 +11,7 @@ const userSchema = new mongoose.Schema({
   reservedPhone: { type: String, unique: true, sparse: true },
   active: { type: Boolean, default: true },
   birthDate: String,
+  stampDays: {type:[String],default:undefined},
   stamps: {type:Number,default:0,min:0},
   advanceSent:String, birthdaySent:String, plainWishYear:Number,
   rewards:[{
