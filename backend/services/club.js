@@ -130,10 +130,51 @@ async function daily() {
   }
 }
 function fail(message) { throw Object.assign(new Error(message),{club:true}); }
+const STAMP_MONTHS=4;
+function validThrough(day){
+  return monthsBefore(day,-STAMP_MONTHS);
+}
+function activeDays(days,day){
+  return days.filter(d=>d<=day && validThrough(d)>=day).sort();
+}
+// A missing array denotes a legacy counter. An empty array is a settled card.
+async function syncCards(users,day=today(),session=null){
+  const legacy=users.filter(u=>u.stampDays==null && u.stamps>0);
+  const byCustomer=new Map();
+  if(legacy.length){
+    const rows=await Appointment.find({
+      customer:{$in:legacy.map(u=>u._id)},clubSettled:true,status:'completed',
+      customerArrivedAt:{$type:'date'},price:{$gt:0},
+      date:{$gte:new Date(shift(monthsBefore(day,STAMP_MONTHS),-1))}
+    }).select('customer customerArrivedAt date').sort({customerArrivedAt:-1}).session(session).lean();
+    for(const row of rows){
+      const key=String(row.customer);
+      if(!byCustomer.has(key))byCustomer.set(key,[]);
+      byCustomer.get(key).push(row);
+    }
+  }
+  for(const user of users){
+    let dates=user.stampDays;
+    if(dates==null){
+      const issued=user.rewards.reduce((last,r)=>r.kind==='loyalty'&&r.issuedAt?Math.max(last,+r.issuedAt):last,0);
+      dates=(byCustomer.get(String(user._id))||[]).filter(a=>+a.customerArrivedAt>issued)
+        .slice(0,user.stamps).map(a=>today(a.date));
+    }
+    user.stampDays=activeDays(dates,day);
+    user.stamps=user.stampDays.length;
+  }
+}
+function adjustCard(user,count,day){
+  const dates=user.stampDays;
+  if(count<dates.length)dates.splice(0,dates.length-count);
+  while(dates.length<count)dates.push(day);
+  user.stamps=dates.length;
+}
 function award(user,c) {
   if(!c.loyalty) return 0;
   const count=Math.floor(user.stamps/c.target);
   for(let i=0;i<count;i++) user.rewards.push({kind:'loyalty',percent:c.discount});
+  if(count && user.stampDays) user.stampDays.splice(0,count*c.target);
   user.stamps%=c.target;
   return count;
 }
@@ -198,6 +239,7 @@ async function applyChange(a,{redeem=false,remove=false,notifyCustomer=true}={})
   if(reserved && completed && !remove && !redeem) fail('يرجى تأكيد استخدام المكافأة');
   const c=await settings();
   if (!reserved) {
+    if(!a.customerArrivedAt) return a.save();
     if (!a.isModified('status') || !c.loyalty || !(a.price>0)) return a.save();
     const eligible=await require('../models/Service').exists({name:a.service,_id:{$in:c.services}});
     if (!eligible) return a.save();
@@ -226,8 +268,13 @@ async function applyChange(a,{redeem=false,remove=false,notifyCustomer=true}={})
       a.clubSettled=true;
       if(!reserved) a.originalPrice=a.price;
       const service=await require('../models/Service').findOne({name:a.service}).session(session);
-      if(c.loyalty && a.price>0 && service && c.services.includes(service.id)) {
-        user.stamps++;
+      const day=today(),visit=today(a.date);
+      if(c.loyalty && a.customerArrivedAt && a.price>0 && service && c.services.includes(service.id) &&
+         visit<=day && validThrough(visit)>=day) {
+        await syncCards([user],day,session);
+        user.stampDays.push(visit);
+        user.stampDays.sort();
+        user.stamps=user.stampDays.length;
         notice={user,count:award(user,c)};
       }
     }
@@ -237,4 +284,4 @@ async function applyChange(a,{redeem=false,remove=false,notifyCustomer=true}={})
   },{maxCommitTimeMS:10000});
   if(notice) await progress(notice.user,notice.count,a.id,c,{visit:true,notifyCustomer});
 }
-module.exports={monthsBefore,eligibility,visitDates,issueBirthday,plainWish,Config,settings,shift,anniversary,validBirth,formatGreeting,notify,birthNotice,checkBirthday,daily,state,allowed,enabled,award,progress,quote,reserve,applyChange};
+module.exports={STAMP_MONTHS,validThrough,activeDays,syncCards,adjustCard,monthsBefore,eligibility,visitDates,issueBirthday,plainWish,Config,settings,shift,anniversary,validBirth,formatGreeting,notify,birthNotice,checkBirthday,daily,state,allowed,enabled,award,progress,quote,reserve,applyChange};
