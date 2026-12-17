@@ -5,7 +5,7 @@ const { protect, ownerOnly } = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const Appointment = require('../models/Appointment');
 const Service = require('../models/Service');
-const { getJerusalemDateString, getAppointmentInstant } = require('../utils/timeZone');
+const { getJerusalemDateString, getAppointmentInstant, jerusalemDateTimeToUtc } = require('../utils/timeZone');
 
 const entry = new mongoose.Schema({
   kind: {type:String, enum:['charge','payment'], required:true},
@@ -99,7 +99,7 @@ router.post('/',async(req,res)=>{
       check(b.action==='charge'&&person,'الحساب غير موجود',404);
       account=new Ledger({_id:key,name:person.name,phone:person.phone});
     }
-    if(record(account,b,req.user._id,now,booking)){await account.save();scheduleSync();}
+    if(record(account,b,req.user._id,now,booking)){await account.save();}
     res.set('Cache-Control','no-store');
     res.json(present(account));
   }catch(error){
@@ -115,7 +115,7 @@ module.exports.ledger={Ledger,record,balance,present};
 // Only the owner can pair. Keep the revocable, write-only credential on the server.
 const {randomBytes,createHash}=require('node:crypto');
 const Bridge=mongoose.model('BarberBridge',new mongoose.Schema({
-  _id:String,owner:String,key:String,started:Date,firstStarted:Date,last:Date,paused:Boolean
+  _id:String,owner:String,key:String,started:Date,firstStarted:Date,last:Date,paused:Boolean,cycle:String,family:Boolean
 }));
 async function life(payload){
   const response=await fetch('https://lifesync-home-73.rifecone8.chatgpt.site/api',{
@@ -123,44 +123,67 @@ async function life(payload){
     headers:{'Content-Type':'application/json','X-Life':'1'},body:JSON.stringify(payload)
   });
   if(!response.ok)throw Object.assign(Error('LifeSync unavailable'),{status:response.status});
-  if(!(await response.json()).ok)throw Error('Missing acknowledgement');
+  const data=await response.json();
+  if(!data.ok)throw Error('Missing acknowledgement');
+  return data;
 }
-function eventFor(e){
-  return {ref:createHash('sha256').update('Fadila-payment:'+String(e._id)).digest('hex'),
-    cents:e.cents,method:e.method??null,kind:e.sale?'sale':'debt',
-    date:getJerusalemDateString(e.at),voided:!!e.reversedAt};
+const firstDay='2026-12-01';
+function windowFor(now,manual=false){
+  const date=getJerusalemDateString(now);
+  const closing=now>=jerusalemDateTimeToUtc(date,'23:59');
+  return {cycle:date+(closing?'-close':'-catchup'),
+    end:manual||closing?new Date(+now+1):jerusalemDateTimeToUtc(date,'00:00')};
 }
-let pending;
-async function drain(){
+// A payment can only be appended or reversed. Each transition advances its day's revision.
+function summarize(entries){
+  const days=new Map();
+  for(const e of entries){
+    const date=getJerusalemDateString(e.at);
+    if(date<firstDay||e.kind!=='payment')continue;
+    const day=days.get(date)||{date,cents:0,revision:0};
+    if(!e.reversedAt)day.cents+=e.cents;
+    day.revision+=e.reversedAt?2:1;
+    days.set(date,day);
+  }
+  return [...days.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
+async function drain(manual){
   const link=await Bridge.findById('life').lean();
-  if(!link||link.paused)return;
+  if(!link?.family||link.paused)return;
+  const now=new Date();
+  const {cycle}=windowFor(now);
   const filter={_id:'life',key:link.key};
   if(!await User.exists({_id:link.owner,active:true,role:'owner'}))return;
   try{
+    let request;
+    if(!manual&&link.cycle===cycle){
+      ({request}=await life({a:'barberPoll',key:link.key}));
+      if(!request)return;
+    }
+    const {end}=windowFor(now,manual||!!request);
     const rows=await Ledger.aggregate([
-      {$match:{entries:{$elemMatch:{kind:'payment',at:{$gte:link.started}}}}},
       {$unwind:'$entries'},
-      {$match:{'entries.kind':'payment','entries.at':{$gte:link.started},'entries.synced':{$ne:true}}},
-      {$limit:50},{$project:{_id:0,'entries._id':1,'entries.at':1,'entries.cents':1,'entries.sale':1,'entries.method':1,'entries.reversedAt':1}}
+      {$match:{'entries.kind':'payment','entries.at':{$gte:jerusalemDateTimeToUtc(firstDay,'00:00'),$lt:end}}},
+      {$project:{_id:0,kind:'$entries.kind',at:'$entries.at',cents:'$entries.cents',reversedAt:'$entries.reversedAt'}}
     ]);
-    if(!rows.length)return;
-    await life({a:'barberIncome',key:link.key,events:rows.map(x=>eventFor(x.entries))});
-    await Ledger.bulkWrite(rows.map(({entries:e})=>({updateOne:{
-      filter:{entries:{$elemMatch:{_id:e._id,reversedAt:e.reversedAt||null}}},
-      update:{$set:{'entries.$.synced':true}}
-    }})));
-    await Bridge.updateOne(filter,{$set:{last:new Date()}});
+    const days=summarize(rows);
+    for(let i=0;i<Math.max(1,days.length);i+=50){
+      await life({a:'barberDaily',key:link.key,request:i+50>=days.length?request:undefined,days:days.slice(i,i+50)});
+    }
+    await Bridge.updateOne(filter,{$set:{last:new Date(),...(manual?{}:{cycle})}});
   }catch(err){
     if(err.status===403)await Bridge.updateOne(filter,{$set:{paused:true}});
     throw err;
   }
 }
-function syncPayments(){
-  if(!pending)pending=drain().finally(()=>{pending=null});
+let pending;
+async function syncPayments(manual=false){
+  if(pending){if(!manual)return pending;await pending;return syncPayments(true)}
+  pending=drain(manual).finally(()=>{pending=null});
   return pending;
 }
-function scheduleSync(){if(mongoose.connection.readyState===1)syncPayments().catch(()=>{});}
-setInterval(scheduleSync,60000).unref();
+setInterval(()=>{if(mongoose.connection.readyState===1)syncPayments().catch(()=>{})},60000).unref();
+module.exports.daily={windowFor,summarize};
 router.post('/lifesync',async(req,res)=>{
   res.set('Cache-Control','no-store');
   const owner=String(req.user._id);
@@ -171,18 +194,14 @@ router.post('/lifesync',async(req,res)=>{
       const code=String(req.body.code||'').trim().toLowerCase();
       if(!/^[a-f0-9]{32}$/.test(code))return res.status(400).json({error:'تحقق من الرمز'});
       const key=randomBytes(32).toString('hex'),started=new Date();
-      await life({a:'barberPair',key,code});
-      await Bridge.updateOne({_id:'life',owner},{$set:{key,started,paused:false,last:null},$setOnInsert:{firstStarted:started}},{upsert:true});
-      link={started,firstStarted:link?.firstStarted||started};
-    }else if(req.body.op==='sync'&&link&&!link.paused){
-      await life({a:'barberIncome',key:link.key,events:[]}).catch(async e=>{
-        if(e.status!==403)throw e;
-        await Bridge.updateOne({_id:'life',key:link.key},{$set:{paused:true}});
-      });
-      await syncPayments();
+      await life({a:'barberPair',key,code,family:true});
+      await Bridge.updateOne({_id:'life',owner},{$set:{key,started,paused:false,last:null,family:true,cycle:null},$setOnInsert:{firstStarted:started}},{upsert:true});
+    }
+    if(['pair','sync'].includes(req.body.op)){
+      await syncPayments(true);
       link=await Bridge.findById('life').lean();
     }
-    res.json({connected:!!link&&!link.paused,since:link?.firstStarted?getJerusalemDateString(link.firstStarted):null,started:link?.started,last:link?.last});
+    res.json({connected:!!link?.family&&!link.paused,since:link?.firstStarted?getJerusalemDateString(link.firstStarted):null,started:link?.started,last:link?.last});
   }catch{res.status(503).json({error:'تعذّر الاتصال. تحقق من صلاحية الرمز وحالة الربط في LifeSync.'})}
 });
-module.exports.eventFor=eventFor;
+
