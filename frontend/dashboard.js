@@ -123,13 +123,13 @@ function renderBusinessSummary(){
     const row=daily.get(appointmentDateString(a));
     if(!row)continue;
     row.count++;
-    if(!Debts.linked(a._id))row.revenue+=Math.round(100*Number(a.price??services.find(s=>s.name===a.service)?.price??0));
+    if((!Debts.since()||appointmentDateString(a)<Debts.since())&&!Debts.linked(a._id))row.revenue+=Math.round(100*Number(a.price??services.find(s=>s.name===a.service)?.price??0));
   }
   const receipts=Debts.revenue(daily);
   const days=[...daily.values()];
   $('summaryMonthBookings').textContent=days.reduce((n,d)=>n+d.count,0);
   $('summaryMonthRevenue').textContent=Debts.price(days.reduce((n,d)=>n+d.revenue,0));
-  $('debtReceipts').textContent='منها دفعات الديون والمنتجات: '+Debts.price(receipts);
+  $('debtReceipts').textContent='منها دفعات مسجلة: '+Debts.price(receipts);
   $('revenuePeriodLabel').textContent='الفترة: 1 – '+length+' '+new Date(selected+'-01T12:00:00Z').toLocaleDateString('ar',{month:'long',year:'numeric',timeZone:'Asia/Jerusalem'});
   $('dailyRevenueList').innerHTML=[...daily].map(([date,row])=>{
     const label=new Date(date+'T12:00:00Z').toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'short',timeZone:'Asia/Jerusalem'});
@@ -430,6 +430,7 @@ async function markCustomerArrived(id,button){
   try {
     await api('/appointments/'+id+'/arrived',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({redeem})});
     await loadAppointments();
+    Debts.checkout?.(id);
   } catch(error){alert(error.message)}
   finally{button.disabled=false}
 }
