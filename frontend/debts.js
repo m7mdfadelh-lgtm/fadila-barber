@@ -35,7 +35,7 @@ const Debts=(()=>{
     const key=linked.get(a._id);
     if(key)return action(accounts.get(key).balance?'عرض الحساب':'تم السداد ✓','open',key);
     if(!['confirmed','completed'].includes(a.status)||servicePrice(a)<=0)return '';
-    return action('لم يدفع','unpaid',a._id,'debt-red')+action('دفع جزئي','partial',a._id,'debt-orange');
+    return (a.status==='completed'?action('تسجيل دفعة','sale',a._id,'debt-green'):'')+action('لم يدفع','unpaid',a._id,'debt-red')+action('دفع جزئي','partial',a._id,'debt-orange');
   }
   function profile(id){
     if(!ready)return '';
@@ -95,24 +95,26 @@ const Debts=(()=>{
     return `<label>${label} (₪)<input id="${id}" inputmode="decimal" type="number" min="${required?'0.01':'0'}" max="999999.99" step="0.01" dir="ltr" value="${value}" ${required?'required':''}></label>`;
   }
   function form(op,id){
-    const a=['partial','unpaid'].includes(op)?appointments.find(item=>item._id===id):null;
+    const a=['sale','partial','unpaid'].includes(op)?appointments.find(item=>item._id===id):null;
     const key=a?accountKey(a):id;
     const p=person(key)||(a&&{name:a.customerName,phone:a.customerPhone});
     if(!p)return;
     selected=key;
     const acc=accounts.get(key),balance=acc?.balance||0,isPay=op==='pay',partial=op==='partial';
     const expectedPrice=a?servicePrice(a):undefined;
-    const title={add:'إضافة دين',unpaid:'لم يدفع',partial:'دفع جزئي',pay:'تسديد جزئي'}[op];
+    const sale=op==='sale';
+    const title={sale:'تسجيل الدفعة الفعلية',add:'إضافة دين',unpaid:'لم يدفع',partial:'دفع جزئي',pay:'تسديد جزئي'}[op];
     modal(title,identity(p)+`<form id="debtForm">
       ${a?`<p>${safe(a.service)} · ${appointmentDateString(a)+' '+safe(a.time)}<br>السعر بعد الخصم: <bdi>${price(expectedPrice)}</bdi></p>`:''}
-      ${moneyField('debtAmount',isPay?'المبلغ المدفوع':'المبلغ الإجمالي',a?expectedPrice/100:'')}
+      ${moneyField('debtAmount',isPay||sale?'المبلغ المدفوع':'المبلغ الإجمالي',a?expectedPrice/100:'')}
       ${partial?moneyField('debtPaid','المبلغ المدفوع الآن'):''}
+      ${sale||partial||isPay?'<label>طريقة الدفع<select id="paymentMethod" required><option value="">اختر طريقة الدفع</option><option value="0">نقدًا</option><option value="1">بطاقة</option><option value="2">تحويل بنكي</option><option value="3">Bit</option><option value="4">PayBox</option></select></label>':''}
       <label>التفاصيل أو الملاحظة (اختياري)<input id="debtNote" maxlength="250" placeholder="${isPay?'تفاصيل الدفعة':'مثلاً: شامبو أو واكس'}"></label>
       <output class="debt-sum" id="debtRemaining" aria-live="polite"></output>
       ${a&&a.status!=='completed'?'<small>تسجيل الدين لا يؤكد الحضور. استخدم زر الحضور لاحتساب الزيارة.</small>':''}
-      <button type="submit">${isPay?'تسجيل الدفعة':'حفظ الدين'}</button>
+      <button type="submit">${isPay||sale?'تسجيل الدفعة':'حفظ الدين'}</button>
     </form>`);
-    const values=()=>({cents:amount($('debtAmount').value),paid:partial?amount($('debtPaid').value):0});
+    const values=()=>({cents:amount($('debtAmount').value),paid:sale?amount($('debtAmount').value):partial?amount($('debtPaid').value):0});
     const preview=()=>{
       const {cents,paid}=values();
       const next=balance+(isPay?-cents:cents-paid);
@@ -124,8 +126,8 @@ const Debts=(()=>{
       const {cents,paid}=values();
       if(isPay&&cents>balance)return $('debtError').textContent='المبلغ أكبر من الرصيد';
       if(partial&&paid>=cents)return $('debtError').textContent='يجب أن تكون الدفعة أقل من المبلغ الإجمالي';
-      if(isPay&&!confirm('تأكيد تسديد '+price(cents)+'؟'))return;
-      submit({account:key,version:acc?.version??0,action:isPay?'pay':'charge',cents,paid,note:$('debtNote').value,appointment:a?._id,expectedPrice});
+      if((isPay||sale)&&!confirm('تأكيد تسديد '+price(cents)+'؟'))return;
+      submit({sale,method:$('paymentMethod')?Number($('paymentMethod').value):null,account:key,version:acc?.version??0,action:isPay?'pay':'charge',cents,paid,note:$('debtNote').value,appointment:a?._id,expectedPrice});
     };
   }
   async function submit(body){
@@ -147,7 +149,7 @@ const Debts=(()=>{
     const {debtOp:op,key:id}=button.dataset;
     if(op==='choose')return choose();
     if(op==='open')return detail(id);
-    if(['partial','unpaid','pay','add'].includes(op))return form(op,id);
+    if(['sale','partial','unpaid','pay','add'].includes(op))return form(op,id);
     const a=accounts.get(selected),p=person(selected);
     if(!a)return;
     if(op==='wa'){
@@ -155,8 +157,7 @@ const Debts=(()=>{
       if(confirm('فتح واتساب لمراجعة الرسالة قبل إرسالها؟\n'+p.phone+'\n'+text))
         window.open('https://wa.me/'+p.phone.replace(/\D/g,'').replace(/^0/,'972')+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
     }
-    if(op==='full'&&a.balance>0&&confirm('هل أنت متأكد من تسديد كامل الدين بقيمة '+price(a.balance)+'؟'))
-      submit({account:a.id,version:a.version,action:'pay',cents:a.balance});
+    if(op==='full'&&a.balance>0){form('pay',id);$('debtAmount').value=a.balance/100;$('debtForm').oninput();return}
     if(op==='reverse'){
       const payment=a.entries.find(e=>e.id===id&&e.kind==='payment'&&!e.reversedAt);
       if(payment&&confirm('إلغاء دفعة '+price(payment.cents)+' بتاريخ '+displayDate(payment.at)+'؟ سيعود المبلغ إلى الدين ويُخصم من إيرادات يوم الدفع.'))
@@ -171,12 +172,46 @@ const Debts=(()=>{
     }
     return total;
   }
+  function checkout(id){
+    const a=appointments.find(x=>x._id===id);
+    if(!ready||!a||a.status!=='completed'||linked.has(id)||servicePrice(a)<=0)return;
+    modal('الدفع بعد الحضور',`<p>${safe(a.service)} · <bdi>${price(servicePrice(a))}</bdi></p><div class="debt-actions">${actions(a)}</div><p>اختر المبلغ المستلم فعليًا. إغلاق النافذة لا يسجل دفعة.</p>`);
+  }
+  let since=null;
+  function bridgePanel(){
+    const parent=$('ownerPanel-revenue');
+    if(!parent)return;
+    const box=document.createElement('details');
+    box.innerHTML='<summary>💈 LifeSync · مزامنة الإيرادات</summary><p>الدفعات الجديدة فقط، بدون أسماء أو هواتف. لإلغاء الربط افتح إدارة LifeSync.</p><p id="lsState" role="status"></p><label>رمز الربط من إدارة LifeSync<input id="lsCode" dir="ltr" autocomplete="off" maxlength="32"></label><button type="button" id="lsPair">ربط الحساب</button> <button type="button" id="lsSync">مزامنة الآن</button>';
+    parent.querySelector('h2,h3')?.after(box);
+    if(!box.isConnected)parent.prepend(box);
+    let running=false;
+    async function run(op){
+      if(running)return;
+      if(op==='pair'&&!confirm('ربط دفعات الصالون الجديدة بمساحتك الخاصة في LifeSync؟'))return;
+      running=true;
+      const state=$('lsState');
+      state.textContent='جارٍ التحقق…';
+      try{
+        const d=await api('/debts/lifesync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,code:op==='pair'?$('lsCode').value.trim():undefined})});
+        since=d.since||null;if(ready)renderBusinessSummary();
+        state.textContent=d.connected?'متصل · '+(d.last?'آخر مزامنة '+displayDate(d.last):'بانتظار دفعات جديدة'):'غير متصل';
+        if(op==='pair')$('lsCode').value='';
+      }catch(e){state.textContent=e.message}
+      finally{running=false}
+    }
+    run('status');
+    box.ontoggle=()=>{if(box.open)run('status')};
+    $('lsPair').onclick=()=>run('pair');
+    $('lsSync').onclick=()=>run('sync');
+  }
   document.addEventListener('DOMContentLoaded',()=>{
+    bridgePanel();
     $('debtSearch').oninput=render;
     document.querySelectorAll('[data-debt-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.debtMode;render()});
     $('debtClose').onclick=()=>$('debtDialog').close();
     $('debtDialog').oncancel=e=>{if(saving)e.preventDefault()};
     document.addEventListener('click',handle);
   });
-  return {load,render,profile,badge,actions,accountKey,price,revenue,linked:id=>linked.has(id),ready:()=>ready};
+  return {since:()=>since,checkout,load,render,profile,badge,actions,accountKey,price,revenue,linked:id=>linked.has(id),ready:()=>ready};
 })();
