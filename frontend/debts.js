@@ -182,13 +182,13 @@ const Debts=(()=>{
     const parent=$('ownerPanel-revenue');
     if(!parent)return;
     const box=document.createElement('details');
-    box.innerHTML='<summary>💈 LifeSync · مزامنة الإيرادات</summary><p>الدفعات الجديدة فقط، بدون أسماء أو هواتف. لإلغاء الربط افتح إدارة LifeSync.</p><p id="lsState" role="status"></p><label>رمز الربط من إدارة LifeSync<input id="lsCode" dir="ltr" autocomplete="off" maxlength="32"></label><button type="button" id="lsPair">ربط الحساب</button> <button type="button" id="lsSync">مزامنة الآن</button>';
+    box.innerHTML='<summary>💈 LifeSync · مزامنة الإيرادات</summary><p>إجمالي المقبوضات اليومية من 01/12/2026 في مساحة العائلة، بدون تفاصيل العملاء. المزامنة الساعة 23:59 بتوقيت القدس. لإلغاء الربط افتح إدارة LifeSync.</p><p id="lsState" role="status"></p><label>رمز الربط من إدارة LifeSync<input id="lsCode" dir="ltr" autocomplete="off" maxlength="32"></label><button type="button" id="lsPair">ربط الحساب</button> <button type="button" id="lsSync">مزامنة الآن</button>';
     parent.querySelector('h2,h3')?.after(box);
     if(!box.isConnected)parent.prepend(box);
     let running=false;
     async function run(op){
       if(running)return;
-      if(op==='pair'&&!confirm('ربط دفعات الصالون الجديدة بمساحتك الخاصة في LifeSync؟'))return;
+      if(op==='pair'&&!confirm('مشاركة إجمالي المقبوضات منذ 01/12/2026 مع أفراد العائلة المخوّلين في LifeSync؟'))return;
       running=true;
       const state=$('lsState');
       state.textContent='جارٍ التحقق…';
