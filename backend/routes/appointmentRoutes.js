@@ -6,7 +6,7 @@ const {
   getAppointment,
   deleteAppointment,
   confirmAttendance,
-  markCustomerArrived
+  markArrivalWithPayment
 } = require("../controllers/appointmentController");
 
 const {
@@ -27,7 +27,19 @@ const waitlist = require('../controllers/waitlistController');
 router.use(protect);
 router.post("/", createAppointment);
 router.post('/:id/confirm-attendance', confirmAttendance);
-router.post('/:id/arrived', ownerOnly, markCustomerArrived);
+// Older installed dashboards send only the reward choice. Resolve the price
+// here, then revalidate both the price and any existing debt at settlement.
+router.post('/:id/arrived', ownerOnly, async (req,res)=>{
+  const a=await require('../models/Appointment').findById(req.params.id);
+  if(!a||a.status!=='confirmed')return res.status(409).json({error:'لا يمكن تسجيل الوصول لهذا الموعد'});
+  const {Ledger}=require('../services/ledger');
+  const existing=await Ledger.exists({bookings:a.id});
+  const price=a.price??(await require('../models/Service').findOne({name:a.service}))?.price;
+  req.body={redeem:req.body?.redeem,payment:existing?{mode:'existing'}:{mode:'full',expectedPrice:Math.round(price*100)}};
+  return markArrivalWithPayment(req,res);
+});
+// Separate endpoint so a cached or older server cannot silently ignore the payment.
+router.post('/:id/arrived-with-payment', ownerOnly, markArrivalWithPayment);
 router.get("/available/:date", getAvailableSlots);
 router.post('/waitlist', waitlist.join);
 router.get('/waitlist', waitlist.list);

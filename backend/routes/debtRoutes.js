@@ -7,66 +7,8 @@ const Appointment = require('../models/Appointment');
 const Service = require('../models/Service');
 const { getJerusalemDateString, getAppointmentInstant, jerusalemDateTimeToUtc } = require('../utils/timeZone');
 
-const entry = new mongoose.Schema({
-  kind: {type:String, enum:['charge','payment'], required:true},
-  cents: {type:Number, required:true, min:1, validate:Number.isSafeInteger},
-  sale:Boolean,method:Number,synced:Boolean,at: {type:Date,required:true}, note: String, appointment: String,
-  actor: mongoose.Schema.Types.ObjectId, reversedAt:Date, reversedBy:mongoose.Schema.Types.ObjectId
-});
-const schema = new mongoose.Schema({
-  _id:String, name:String, phone:String, entries:[entry],
-  bookings:[String], requests:[String]
-},{optimisticConcurrency:true,timestamps:true});
-schema.index({bookings:1},{unique:true,partialFilterExpression:{'bookings.0':{$exists:true}}});
-const Ledger = mongoose.model('DebtLedger',schema);
+const {Ledger,check,record,balance,present,settleArrival}=require('../services/ledger');
 
-function check(ok,message='بيانات غير صالحة',status=400) {
-  if(!ok) throw Object.assign(new Error(message),{ledgerStatus:status});
-}
-function balance(account) {
-  return account.entries.reduce((n,e)=>e.reversedAt?n:n+(e.kind==='charge'?e.cents:-e.cents),0);
-}
-function amount(value) {
-  check(Number.isSafeInteger(value)&&value>0&&value<=99999999,'تحقق من المبلغ');
-  return value;
-}
-function record(account,body,actor,at,booking) {
-  const {action,note='',requestId,version}=body;
-  check(typeof requestId==='string' && /^[a-f0-9-]{32,40}$/i.test(requestId));
-  if(account.requests.includes(requestId))return false;
-  check(version===(account.isNew?0:account.__v+1),'تغيّر الرصيد. حدّث الصفحة وحاول مجدداً',409);
-  check(typeof note==='string'&&note.length<=250,'الملاحظة طويلة جداً');
-  const method=body.method??null;check(method===null||[0,1,2,3,4].includes(method));
-  if(action==='charge'){
-    const cents=amount(body.cents),paid=body.paid??0;
-    check(Number.isSafeInteger(paid)&&paid>=0&&(paid<cents||(booking&&body.sale===true&&paid===cents)),'الدفعة يجب أن تكون أقل من المبلغ الإجمالي');
-    if(booking){
-      check(!account.bookings.includes(booking.id),'تم تسجيل هذا الموعد مسبقاً',409);
-      account.bookings.push(booking.id);
-    }
-    const description=[booking?.label,note.trim()].filter(Boolean).join(' · ');
-    account.entries.push({kind:'charge',cents,appointment:booking?.id,note:description||'دين يدوي',actor,at});
-    if(paid) account.entries.push({kind:'payment',cents:paid,method,sale:paid===cents,note:(paid===cents?'تسديد · ':'دفعة أولى · ')+description,actor,at});
-  }else if(action==='pay'){
-    const cents=amount(body.cents);
-    check(cents<=balance(account),'قيمة الدفعة أكبر من الرصيد المتبقي');
-    account.entries.push({kind:'payment',cents,method,note:note.trim(),actor,at});
-  }else if(action==='reverse'){
-    const payment=account.entries.find(e=>e.id===body.paymentId&&e.kind==='payment');
-    check(payment&&!payment.reversedAt,'الدفعة غير موجودة أو ملغاة',409);
-    payment.reversedAt=at;payment.synced=false;
-    payment.reversedBy=actor;
-  }else check(false);
-  account.requests.push(requestId);
-  return true;
-}
-function present(account){
-  return {id:account._id,name:account.name,phone:account.phone,version:account.isNew?0:account.__v+1,
-    balance:balance(account),entries:account.entries.map(e=>({
-      id:e.id,kind:e.kind,cents:e.cents,note:e.note,appointment:e.appointment,
-      at:e.at,day:getJerusalemDateString(e.at),reversedAt:e.reversedAt
-    }))};
-}
 router.use(protect,ownerOnly);
 router.get('/',async(req,res)=>{
   res.set('Cache-Control','no-store');
@@ -113,9 +55,10 @@ module.exports=router;
 module.exports.ledger={Ledger,record,balance,present};
 
 // Only the owner can pair. Keep the revocable, write-only credential on the server.
-const {randomBytes,createHash}=require('node:crypto');
+const {randomBytes}=require('node:crypto');
 const Bridge=mongoose.model('BarberBridge',new mongoose.Schema({
-  _id:String,owner:String,key:String,started:Date,firstStarted:Date,last:Date,paused:Boolean,cycle:String,family:Boolean
+  _id:String,owner:String,key:String,started:Date,firstStarted:Date,last:Date,paused:Boolean,cycle:String,family:Boolean,
+  arrivalsImportedAt:Date, importedVisits:Number, importedCents:Number
 }));
 async function life(payload){
   const response=await fetch('https://lifesync-home-73.rifecone8.chatgpt.site/api',{
@@ -128,6 +71,38 @@ async function life(payload){
   return data;
 }
 const firstDay='2026-12-01';
+// The family's one-time opening balance already covers services through Dec 16.
+const arrivalStart=jerusalemDateTimeToUtc('2026-12-17','00:00');
+function historicPrice(a,until){
+  if(a?.status!=='completed'||!(a.customerArrivedAt>=arrivalStart&&a.customerArrivedAt<=until)||
+     !(a.date>=arrivalStart&&a.date<=until)||!(getAppointmentInstant(a)<=until))return 0;
+  // Never use today's tariff to fill gaps in an old booking.
+  const price=a.price??(a.originalPrice-(a.discountAmount??0));
+  const cents=Math.round(price*100);
+  return Number.isSafeInteger(cents)&&cents>0&&cents<=99999999?cents:0;
+}
+async function importArrivals(owner,until){
+  const window={$gte:arrivalStart,$lte:until};
+  const rows=await Appointment.find({status:'completed',customerArrivedAt:window,date:window})
+    .select('_id').sort({customerArrivedAt:1}).lean();
+  await Ledger.init();
+  let importedVisits=0,importedCents=0;
+  for(const row of rows){
+    const cents=await mongoose.connection.transaction(async session=>{
+      const a=await Appointment.findById(row._id).session(session);
+      const price=historicPrice(a,until);
+      if(!price)return 0;
+      // Include unpaid debts, prior partial payments and reversed sales in the exclusion.
+      const linked=await Ledger.exists({$or:[{bookings:a.id},{'entries.appointment':a.id}]}).session(session);
+      if(linked)return 0;
+      a.price??=price/100; // In-memory fallback only. Never re-save the appointment or award points.
+      await settleArrival(a,{mode:'full',expectedPrice:price,note:'حسب سعر الموعد عند الحضور'},owner,a.customerArrivedAt,session);
+      return price;
+    },{maxCommitTimeMS:10000});
+    if(cents){importedVisits++;importedCents+=cents}
+  }
+  return {importedVisits,importedCents};
+}
 function windowFor(now,manual=false){
   const date=getJerusalemDateString(now);
   const closing=now>=jerusalemDateTimeToUtc(date,'23:59');
@@ -156,11 +131,17 @@ async function drain(manual){
   if(!await User.exists({_id:link.owner,active:true,role:'owner'}))return;
   try{
     let request;
-    if(!manual&&link.cycle===cycle){
+    const initial=!link.arrivalsImportedAt;
+    if(initial){
+      const stats=await importArrivals(link.owner,now);
+      // Force catch-up even if delivery fails after the ledger committed.
+      await Bridge.updateOne({...filter,arrivalsImportedAt:null},{$set:{...stats,arrivalsImportedAt:now,cycle:null}});
+    }
+    if(!manual&&!initial&&link.cycle===cycle){
       ({request}=await life({a:'barberPoll',key:link.key}));
       if(!request)return;
     }
-    const {end}=windowFor(now,manual||!!request);
+    const {end}=windowFor(now,initial||manual||!!request);
     const rows=await Ledger.aggregate([
       {$unwind:'$entries'},
       {$match:{'entries.kind':'payment','entries.at':{$gte:jerusalemDateTimeToUtc(firstDay,'00:00'),$lt:end}}},
@@ -182,8 +163,12 @@ async function syncPayments(manual=false){
   pending=drain(manual).finally(()=>{pending=null});
   return pending;
 }
-setInterval(()=>{if(mongoose.connection.readyState===1)syncPayments().catch(()=>{})},60000).unref();
-module.exports.daily={windowFor,summarize};
+function pollPayments(){
+  if(mongoose.connection.readyState===1)syncPayments().catch(err=>console.error('Income sync deferred',err.status||err.code||err.name));
+}
+mongoose.connection.once('connected',()=>setTimeout(pollPayments,5000).unref());
+setInterval(pollPayments,60000).unref();
+module.exports.daily={windowFor,summarize,importArrivals,historicPrice};
 router.post('/lifesync',async(req,res)=>{
   res.set('Cache-Control','no-store');
   const owner=String(req.user._id);
@@ -201,7 +186,8 @@ router.post('/lifesync',async(req,res)=>{
       await syncPayments(true);
       link=await Bridge.findById('life').lean();
     }
-    res.json({connected:!!link?.family&&!link.paused,since:link?.firstStarted?getJerusalemDateString(link.firstStarted):null,started:link?.started,last:link?.last});
+    res.json({connected:!!link?.family&&!link.paused,since:link?.firstStarted?getJerusalemDateString(link.firstStarted):null,started:link?.started,last:link?.last,
+      importedVisits:link?.importedVisits,importedCents:link?.importedCents});
   }catch{res.status(503).json({error:'تعذّر الاتصال. تحقق من صلاحية الرمز وحالة الربط في LifeSync.'})}
 });
 
