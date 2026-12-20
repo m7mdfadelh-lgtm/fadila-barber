@@ -5,7 +5,7 @@ const Debts=(()=>{
   const displayDate=v=>new Date(v).toLocaleString('ar',{timeZone:'Asia/Jerusalem',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   const person=id=>customers.find(c=>c.id===id)||accounts.get(id);
   const accountKey=a=>a.customer?._id||a.customer||'guest-'+a._id;
-  const servicePrice=a=>amount(a.price??services.find(s=>s.name===a.service)?.price??0);
+  const servicePrice=a=>amount(a.price??services.find(s=>s.name===a.service)?.price??NaN);
   function index(){
     linked=new Map();
     for(const a of accounts.values())for(const e of a.entries)if(e.appointment)linked.set(e.appointment,a.id);
@@ -34,7 +34,7 @@ const Debts=(()=>{
     if(!ready)return '';
     const key=linked.get(a._id);
     if(key)return action(accounts.get(key).balance?'عرض الحساب':'تم السداد ✓','open',key);
-    if(!['confirmed','completed'].includes(a.status)||servicePrice(a)<=0)return '';
+    if(!['confirmed','completed'].includes(a.status)||!(servicePrice(a)>0))return '';
     return (a.status==='completed'?action('تسجيل دفعة','sale',a._id,'debt-green'):'')+action('لم يدفع','unpaid',a._id,'debt-red')+action('دفع جزئي','partial',a._id,'debt-orange');
   }
   function profile(id){
@@ -98,6 +98,7 @@ const Debts=(()=>{
     const a=['sale','partial','unpaid'].includes(op)?appointments.find(item=>item._id===id):null;
     const key=a?accountKey(a):id;
     const p=person(key)||(a&&{name:a.customerName,phone:a.customerPhone});
+    const canArrive=a?.status==='confirmed'&&(op==='partial'||op==='unpaid');
     if(!p)return;
     selected=key;
     const acc=accounts.get(key),balance=acc?.balance||0,isPay=op==='pay',partial=op==='partial';
@@ -111,8 +112,8 @@ const Debts=(()=>{
       ${sale||partial||isPay?'<label>طريقة الدفع<select id="paymentMethod" required><option value="">اختر طريقة الدفع</option><option value="0">نقدًا</option><option value="1">بطاقة</option><option value="2">تحويل بنكي</option><option value="3">Bit</option><option value="4">PayBox</option></select></label>':''}
       <label>التفاصيل أو الملاحظة (اختياري)<input id="debtNote" maxlength="250" placeholder="${isPay?'تفاصيل الدفعة':'مثلاً: شامبو أو واكس'}"></label>
       <output class="debt-sum" id="debtRemaining" aria-live="polite"></output>
-      ${a&&a.status!=='completed'?'<small>تسجيل الدين لا يؤكد الحضور. استخدم زر الحضور لاحتساب الزيارة.</small>':''}
-      <button type="submit">${isPay||sale?'تسجيل الدفعة':'حفظ الدين'}</button>
+      ${canArrive?'<button type="submit" value="arrive">تأكيد الحضور وحفظ الدين</button>':''}
+      <button type="submit">${isPay||sale?'تسجيل الدفعة':canArrive?'حفظ الدين فقط دون تأكيد الحضور':'حفظ الدين'}</button>
     </form>`);
     const values=()=>({cents:amount($('debtAmount').value),paid:sale?amount($('debtAmount').value):partial?amount($('debtPaid').value):0});
     const preview=()=>{
@@ -121,11 +122,25 @@ const Debts=(()=>{
       $('debtRemaining').textContent=next<0||paid>cents?'تحقق من المبلغ':'الرصيد بعد الحفظ: '+price(next);
     };
     const f=$('debtForm');f.oninput=preview;preview();
-    f.onsubmit=e=>{
+    f.onsubmit=async e=>{
       e.preventDefault();
       const {cents,paid}=values();
       if(isPay&&cents>balance)return $('debtError').textContent='المبلغ أكبر من الرصيد';
-      if(partial&&paid>=cents)return $('debtError').textContent='يجب أن تكون الدفعة أقل من المبلغ الإجمالي';
+      if(partial&&(!Number.isSafeInteger(paid)||paid<=0||paid>=cents))return $('debtError').textContent='يجب أن تكون الدفعة أكبر من صفر وأقل من المبلغ الإجمالي';
+      if(saving)return;
+      if(canArrive&&e.submitter?.value==='arrive'){
+        if(cents!==expectedPrice)return $('debtError').textContent='استخدم سعر الخدمة بعد الخصم لتأكيد الحضور';
+        saving=true;
+        const buttons=Array.from($('debtDialog').querySelectorAll('button')).filter(b=>b!==e.submitter);
+        buttons.forEach(b=>b.disabled=true);
+        try {
+          await markCustomerArrived(a._id,e.submitter,{mode:op,expectedPrice,paid,method:partial?Number($('paymentMethod').value):null,note:$('debtNote').value});
+        } finally {
+          saving=false;
+          buttons.forEach(b=>b.disabled=false);
+        }
+        return;
+      }
       if((isPay||sale)&&!confirm('تأكيد تسديد '+price(cents)+'؟'))return;
       submit({sale,method:$('paymentMethod')?Number($('paymentMethod').value):null,account:key,version:acc?.version??0,action:isPay?'pay':'charge',cents,paid,note:$('debtNote').value,appointment:a?._id,expectedPrice});
     };
@@ -172,12 +187,6 @@ const Debts=(()=>{
     }
     return total;
   }
-  function checkout(id){
-    const a=appointments.find(x=>x._id===id);
-    if(!ready||!a||a.status!=='completed'||linked.has(id)||servicePrice(a)<=0)return;
-    modal('الدفع بعد الحضور',`<p>${safe(a.service)} · <bdi>${price(servicePrice(a))}</bdi></p><div class="debt-actions">${actions(a)}</div><p>اختر المبلغ المستلم فعليًا. إغلاق النافذة لا يسجل دفعة.</p>`);
-  }
-  let since=null;
   function bridgePanel(){
     const parent=$('ownerPanel-revenue');
     if(!parent)return;
@@ -194,8 +203,10 @@ const Debts=(()=>{
       state.textContent='جارٍ التحقق…';
       try{
         const d=await api('/debts/lifesync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,code:op==='pair'?$('lsCode').value.trim():undefined})});
-        since=d.since||null;if(ready)renderBusinessSummary();
+        if(op==='sync'||op==='pair')await load();
+        if(ready)renderBusinessSummary();
         state.textContent=d.connected?'متصل · '+(d.last?'آخر مزامنة '+displayDate(d.last):'بانتظار دفعات جديدة'):'غير متصل';
+        if(d.connected&&d.importedVisits)state.textContent+=' · أُضيفت مواعيد حضور سابقة من 17/12 مرة واحدة: '+d.importedVisits+' بمجموع '+price(d.importedCents);
         if(op==='pair')$('lsCode').value='';
       }catch(e){state.textContent=e.message}
       finally{running=false}
@@ -213,5 +224,5 @@ const Debts=(()=>{
     $('debtDialog').oncancel=e=>{if(saving)e.preventDefault()};
     document.addEventListener('click',handle);
   });
-  return {since:()=>since,checkout,load,render,profile,badge,actions,accountKey,price,revenue,linked:id=>linked.has(id),ready:()=>ready};
+  return {servicePrice,load,render,profile,badge,actions,accountKey,price,revenue,linked:id=>linked.has(id),ready:()=>ready};
 })();
