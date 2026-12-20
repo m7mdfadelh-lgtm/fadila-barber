@@ -226,23 +226,29 @@ async function reserve(appointment,ids,service) {
   });
   return appointment;
 }
-async function applyChange(a,{redeem=false,remove=false,notifyCustomer=true}={}) {
+async function applyChange(a,{redeem=false,remove=false,notifyCustomer=true,onArrival}={}) {
+  // Ordinary arrivals need the same atomicity as visits with rewards.
+  const saveVisit=async session=>{
+    await a.save({session});
+    if(onArrival)await onArrival(session);
+  };
+  const save=()=>onArrival?mongoose.connection.transaction(saveVisit,{maxCommitTimeMS:10000}):a.save();
   const reserved=a.rewardIds.length>0;
   const completed=a.status==='completed';
   if(a.clubSettled && (remove || !completed || a.isModified('service') || a.isModified('date') || a.isModified('time'))) fail('تم إغلاق الموعد. عدّل الرصيد من نادي العملاء');
   if(a.clubSettled || reserved) a.price=Number((a.originalPrice-a.discountAmount).toFixed(2));
-  if(a.clubSettled) return a.save();
+  if(a.clubSettled) return save();
   
   const release=remove || ['cancelled','no-show'].includes(a.status);
   if(reserved && !release && (a.isModified('service') || a.isModified('date') || a.isModified('time'))) fail('ألغِ الحجز وأعد الحجز بالمكافأة لتغيير موعدها');
-  if(!a.customer || (!reserved && (!completed || remove))) return remove?a.deleteOne():a.save();
+  if(!a.customer || (!reserved && (!completed || remove))) return remove?a.deleteOne():save();
   if(reserved && completed && !remove && !redeem) fail('يرجى تأكيد استخدام المكافأة');
   const c=await settings();
   if (!reserved) {
-    if(!a.customerArrivedAt) return a.save();
-    if (!a.isModified('status') || !c.loyalty || !(a.price>0)) return a.save();
+    if(!a.customerArrivedAt) return save();
+    if (!a.isModified('status') || !c.loyalty || !(a.price>0)) return save();
     const eligible=await require('../models/Service').exists({name:a.service,_id:{$in:c.services}});
-    if (!eligible) return a.save();
+    if (!eligible) return save();
   }
   if(completed && !remove && a.date>new Date()) fail('لا يمكن إكمال موعد مستقبلي');
   let notice;
@@ -280,7 +286,7 @@ async function applyChange(a,{redeem=false,remove=false,notifyCustomer=true}={})
     }
     if(user.isModified()) await user.save({session});
     if(remove) await current.deleteOne({session});
-    else await a.save({session});
+    else await saveVisit(session);
   },{maxCommitTimeMS:10000});
   if(notice) await progress(notice.user,notice.count,a.id,c,{visit:true,notifyCustomer});
 }
