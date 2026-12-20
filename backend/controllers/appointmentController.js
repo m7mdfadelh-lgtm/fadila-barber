@@ -34,7 +34,10 @@ exports.confirmAttendance = async (req, res) => {
   res.json({ success: true, data: appointment });
 };
 
-exports.markCustomerArrived = async (req, res) => {
+exports.markCustomerArrived = (req,res) => arrive(req,res,null);
+exports.markArrivalWithPayment = (req,res) => arrive(req,res,req.body?.payment ?? {});
+
+async function arrive(req,res,payment) {
   if (req.user.role !== 'owner') return res.status(403).json({ success: false, error: 'هذه العملية متاحة لصاحب المحل فقط' });
   const appointment = await Appointment.findById(req.params.id);
   if (!appointment || appointment.status !== 'confirmed') return res.status(409).json({ success: false, error: 'لا يمكن تسجيل الوصول لهذا الموعد' });
@@ -49,10 +52,19 @@ exports.markCustomerArrived = async (req, res) => {
   appointment.customerArrivedAt ??= now;
   appointment.status = 'completed';
   try {
-    await require('../services/club').applyChange(appointment, { redeem: req.body?.redeem === true });
-    res.json({ success: true, data: appointment });
+    let onArrival, settlement;
+    if (payment !== null) {
+      const {Ledger,settleArrival} = require('../services/ledger');
+      await Ledger.init();
+      onArrival = async session => {
+        settlement = await settleArrival(appointment,payment,req.user._id,now,session);
+      };
+    }
+    await require('../services/club').applyChange(appointment, { redeem: req.body?.redeem === true, onArrival });
+    res.json({ success: true, data: appointment, settlement });
   } catch (error) {
-    if (error.club || error.name === 'VersionError') {
+    if (error.ledgerStatus) return res.status(error.ledgerStatus).json({error:error.message});
+    if (error.club || error.name === 'VersionError' || error.code === 11000) {
       return res.status(409).json({ error: error.club ? error.message : 'تغير الموعد. حدّث الصفحة' });
     }
     console.error('Arrival failed:', error.message);

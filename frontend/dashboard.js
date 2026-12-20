@@ -120,10 +120,12 @@ function renderBusinessSummary(){
   for(let i=1;i<=length;i++) daily.set(selected+'-'+String(i).padStart(2,'0'),{count:0,revenue:0,paid:0});
   for(const a of appointments){
     if(!['confirmed','completed'].includes(a.status))continue;
-    const row=daily.get(appointmentDateString(a));
+    const visitDay=appointmentDateString(a),legacy=visitDay<'2026-12-17';
+    if(!legacy&&(a.status!=='completed'||!a.customerArrivedAt))continue;
+    const row=daily.get(visitDay);
     if(!row)continue;
     row.count++;
-    if((!Debts.since()||appointmentDateString(a)<Debts.since())&&!Debts.linked(a._id))row.revenue+=Math.round(100*Number(a.price??services.find(s=>s.name===a.service)?.price??0));
+    if(legacy&&!Debts.linked(a._id))row.revenue+=Math.round(100*Number(a.price??services.find(s=>s.name===a.service)?.price??0));
   }
   const receipts=Debts.revenue(daily);
   const days=[...daily.values()];
@@ -415,24 +417,47 @@ function renderAppointments(){
  $('appointments').innerHTML=list.length?list.map(a=>{const appointmentDate=appointmentDateString(a),serviceOptions=(services.some(s=>s.name===a.service)?'':`<option value="${safe(a.service)}" selected>${safe(a.service)}</option>`)+services.map(s=>`<option value="${safe(s.name)}" ${s.name===a.service?'selected':''}>${safe(s.name)} — ${s.duration} دقيقة</option>`).join(''),phone=String(a.customerPhone||'').replace(/\D/g,'').replace(/^0/,'972'),whatsapp=whatsappReminderUrl(a),quickActions=`<div class="appointment-quick-actions">${a.customerPhone?`<a class="secondary compact" href="tel:${safe(a.customerPhone)}">اتصال</a><a class="secondary compact" href="${safe(whatsapp)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`:''}${arrivalAction(a)}${Debts.actions(a)}${a.customerConfirmedAt?'<span class="appointment-attendance">أكد الحضور</span>':''}</div>`;return`<article class="appointment compact-appointment ${a.status}" id="appointment-${a._id}"><div class="appointment-summary"><time>${safe(a.time)}</time><div class="appointment-summary-text"><strong>${safe(a.customerName)}</strong>${Debts.badge(Debts.accountKey(a))}<span>${safe(a.service)}</span></div><span class="appointment-status">${safe(statusLabel(a.status))}</span><button class="secondary appointment-edit-toggle" type="button" onclick="toggleAppointmentEditor('${a._id}',this)" aria-expanded="false">تعديل</button></div>${quickActions}${a.rewardIds?.length?'<p>🎁 خصم ₪'+a.discountAmount+' · للدفع ₪'+a.price+'</p>':''}${a.notes?`<div class="appointment-customer-note"><strong>ملاحظة من العميل</strong><p>${safe(a.notes)}</p></div>`:''}<div class="appointment-editor hidden" id="editor-${a._id}"><div class="appointment-schedule-edit"><div class="grid-two appointment-date-time owner-date-time-pair"><label>التاريخ<input id="date-${a._id}" type="date" value="${appointmentDate}"></label><label>الساعة<input id="time-${a._id}" type="time" value="${safe(a.time)}"></label></div><label class="appointment-service-field">نوع الخدمة<select id="service-${a._id}">${serviceOptions}</select></label><label class="appointment-status-field">الحالة<select id="status-${a._id}">${statusOptions(a)}</select></label><label class="appointment-notes-field">ملاحظة العميل<textarea id="notes-${a._id}" maxlength="500" rows="2">${safe(a.notes||'')}</textarea></label></div><div class="appointment-actions"><button onclick="updateAppointment('${a._id}')">حفظ التعديل</button><button class="danger" onclick="deleteAppointment('${a._id}')">حذف الموعد</button></div></div></article>`}).join(''):'<p class="muted">لا توجد مواعيد</p>'
 }
 function decorateAllAppointmentDates(){appointments.forEach(a=>{const card=$('appointment-'+a._id),detail=card?.querySelector('.appointment-summary-text span');if(!$('filterDate').value&&detail)detail.textContent+=` · ${new Date(a.date).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'})}`;if(!card||a.changeRequest?.status!=='pending'||card.querySelector('.owner-change-request'))return;const cancel=a.changeRequest.action==='cancel',requestDetails=cancel?`<p>طلب إلغاء ${safe(a.service)} · ${new Date(a.date).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'})} · ${safe(a.time)}</p>`:`<p><b>الخدمة:</b> ${safe(a.changeRequest.requestedService||'غير محددة')} · <b>التاريخ:</b> ${safe(a.changeRequest.requestedDate||'غير محدد')} · <b>الساعة:</b> ${safe(a.changeRequest.requestedTime||'غير محددة')}</p>`;card.querySelector('.appointment-summary').insertAdjacentHTML('afterend',`<div class="owner-change-request"><strong>${cancel?'طلب إلغاء من الزبون':'طلب تعديل من الزبون'}</strong>${requestDetails}${a.changeRequest.text?`<p>${safe(a.changeRequest.text)}</p>`:''}<div class="change-request-actions"><button type="button" onclick="resolveChangeRequest('${a._id}','approved')">${cancel?'تأكيد الإلغاء':'موافقة وتحديث'}</button><button type="button" class="danger" onclick="resolveChangeRequest('${a._id}','rejected')">${cancel?'رفض الإلغاء':'رفض'}</button>${cancel?'':`<button type="button" class="secondary" onclick="openPartialChangeEdit('${a._id}')">تعديل جزئي</button>`}</div></div>`)})}
+const arrivalsInProgress=new Set();
 function arrivalAction(a) {
   if(a.status==='completed' && a.customerArrivedAt) return '<span class="appointment-arrival">✅ تم الحضور</span>';
   if(a.status!=='confirmed') return '';
-  const label=a.customerArrivedAt?'✅ وصل · إكمال الموعد':'✅ حضر الزبون';
-  return `<button class="compact" style="background:#137447;color:white" type="button" onclick="markCustomerArrived('${a._id}',this)">${label}</button>`;
+  if(!Debts.ready())return '<span class="muted">حدّث سجل الدفعات لتأكيد الحضور</span>';
+  const linked=Debts.linked(a._id),cents=Debts.servicePrice(a);
+  if(!linked&&(!Number.isSafeInteger(cents)||cents<0))return '<span class="muted">تحقق من سعر الخدمة أولاً</span>';
+  const label=linked?'حضر · دون دفعة جديدة':cents?'حضر ودفع <bdi>'+Debts.price(cents)+'</bdi>':'حضر · مجانًا';
+  return `<button class="compact" style="background:#137447;color:white" type="button" onclick="markCustomerArrived('${a._id}',this)">✅ ${label}</button>`;
 }
-async function markCustomerArrived(id,button){
+async function markCustomerArrived(id,button,choice) {
   const a=appointments.find(item=>item._id===id);
-  if(!a || a.status!=='confirmed' || button.disabled)return;
+  if(!a||a.status!=='confirmed'||button.disabled||arrivalsInProgress.has(id))return false;
+  if(!Debts.ready()){alert('حدّث سجل الدفعات أولاً');return false}
   const redeem=Boolean(a.rewardIds?.length);
-  if(redeem && !confirm('تأكيد إنجاز الخدمة واستخدام المكافأة؟ السعر النهائي ₪'+a.price))return;
+  if(redeem && !confirm('تأكيد إنجاز الخدمة واستخدام المكافأة؟ السعر النهائي ₪'+a.price))return false;
+  const payment=choice||(Debts.linked(id)?{mode:'existing'}:{mode:'full',expectedPrice:Debts.servicePrice(a)});
+  arrivalsInProgress.add(id);
   button.disabled=true;
+  let saved=false;
   try {
-    await api('/appointments/'+id+'/arrived',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({redeem})});
+    const result=await api('/appointments/'+id+'/arrived-with-payment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({redeem,payment})});
+    saved=result.success===true && Boolean(result.settlement);
+    if(!saved)throw new Error('تعذّر التحقق من تسجيل الدفعة');
+    if(choice)$('debtDialog').close();
+    await Debts.load();
     await loadAppointments();
-    Debts.checkout?.(id);
-  } catch(error){alert(error.message)}
-  finally{button.disabled=false}
+    renderCustomersManagement();
+    renderBusinessSummary();
+    if(!Debts.ready())alert('تم الحفظ. حدّث الصفحة لعرض الدفعات');
+  } catch(error) {
+    if(saved)alert('تم الحفظ. حدّث الصفحة لعرض التغييرات');
+    else {
+      alert(error.message+' · راجع الموعد وسجل الدفعات قبل إعادة المحاولة');
+      try {await Debts.load();await loadAppointments();renderBusinessSummary()} catch {}
+    }
+  } finally {
+    arrivalsInProgress.delete(id);
+    button.disabled=false;
+  }
+  return saved;
 }
 function renderCustomersManagement(){
  const query=$('manageCustomerSearch')?.value||'',filtered=customers.filter(c=>customerMatches(c,query)),select=$('manageCustomerSelect'),previous=select.value;
