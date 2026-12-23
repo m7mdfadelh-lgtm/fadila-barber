@@ -65,7 +65,13 @@ async function life(payload){
     method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
     headers:{'Content-Type':'application/json','X-Life':'1'},body:JSON.stringify(payload)
   });
-  if(!response.ok)throw Object.assign(Error('LifeSync unavailable'),{status:response.status});
+  if(!response.ok){
+    // A gateway can also return 403. Only stop on an explicit unlink.
+    const body=await response.json().catch(()=>null);
+    throw Object.assign(Error('LifeSync unavailable'),{
+      status:response.status, inactive:response.status===403&&body?.error==='inactive'
+    });
+  }
   const data=await response.json();
   if(!data.ok)throw Error('Missing acknowledgement');
   return data;
@@ -103,11 +109,11 @@ async function importArrivals(owner,until){
   }
   return {importedVisits,importedCents};
 }
-function windowFor(now,manual=false){
+function windowFor(now){
   const date=getJerusalemDateString(now);
   const closing=now>=jerusalemDateTimeToUtc(date,'23:59');
   return {cycle:date+(closing?'-close':'-catchup'),
-    end:manual||closing?new Date(+now+1):jerusalemDateTimeToUtc(date,'00:00')};
+    end:new Date(+now+1)};
 }
 // A payment can only be appended or reversed. Each transition advances its day's revision.
 function summarize(entries){
@@ -122,11 +128,14 @@ function summarize(entries){
   }
   return [...days.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
+// A restart, a new pairing or a missed checkpoint triggers a full replay.
+// LifeSync applies only newer revisions for the same Jerusalem business day.
+let confirmed;
 async function drain(manual){
   const link=await Bridge.findById('life').lean();
   if(!link?.family||link.paused)return;
   const now=new Date();
-  const {cycle}=windowFor(now);
+  const {cycle,end}=windowFor(now);
   const filter={_id:'life',key:link.key};
   if(!await User.exists({_id:link.owner,active:true,role:'owner'}))return;
   try{
@@ -139,21 +148,40 @@ async function drain(manual){
     }
     if(!manual&&!initial&&link.cycle===cycle){
       ({request}=await life({a:'barberPoll',key:link.key}));
-      if(!request)return;
     }
-    const {end}=windowFor(now,initial||manual||!!request);
+    const full=manual||initial||request||link.cycle!==cycle||confirmed?.key!==link.key||
+      now<confirmed.checked||now-confirmed.fullAt>=30*60000;
+    if(!full){
+      // Timestamps are set on the ledger document for both payments and
+      // reversals (including those applied to a previous business day).
+      // Overlap checks to include transactions committing across a tick.
+      const since=new Date(+confirmed.checked-120000);
+      if(!await Ledger.exists({updatedAt:{$gte:since}})){
+        confirmed.checked=now;
+        return;
+      }
+    }
     const rows=await Ledger.aggregate([
       {$unwind:'$entries'},
       {$match:{'entries.kind':'payment','entries.at':{$gte:jerusalemDateTimeToUtc(firstDay,'00:00'),$lt:end}}},
       {$project:{_id:0,kind:'$entries.kind',at:'$entries.at',cents:'$entries.cents',reversedAt:'$entries.reversedAt'}}
     ]);
-    const days=summarize(rows);
+    const snapshot=summarize(rows);
+    const days=full?snapshot:snapshot.filter(d=>confirmed.revisions.get(d.date)!==d.revision);
+    if(!full&&!days.length){
+      confirmed.checked=now;
+      return;
+    }
     for(let i=0;i<Math.max(1,days.length);i+=50){
       await life({a:'barberDaily',key:link.key,request:i+50>=days.length?request:undefined,days:days.slice(i,i+50)});
     }
-    await Bridge.updateOne(filter,{$set:{last:new Date(),...(manual?{}:{cycle})}});
+    // Never advance past a failed batch. The next tick retries automatically.
+    await Bridge.updateOne(filter,{$set:{last:new Date(),cycle}});
+    confirmed={key:link.key,checked:now,fullAt:full?now:confirmed.fullAt,
+      revisions:new Map(snapshot.map(d=>[d.date,d.revision]))};
   }catch(err){
-    if(err.status===403)await Bridge.updateOne(filter,{$set:{paused:true}});
+    confirmed=undefined;
+    if(err.inactive)await Bridge.updateOne(filter,{$set:{paused:true}});
     throw err;
   }
 }
@@ -168,7 +196,7 @@ function pollPayments(){
 }
 mongoose.connection.once('connected',()=>setTimeout(pollPayments,5000).unref());
 setInterval(pollPayments,60000).unref();
-module.exports.daily={windowFor,summarize,importArrivals,historicPrice};
+module.exports.daily={windowFor,summarize,importArrivals,historicPrice,syncPayments};
 router.post('/lifesync',async(req,res)=>{
   res.set('Cache-Control','no-store');
   const owner=String(req.user._id);
