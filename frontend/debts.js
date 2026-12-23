@@ -191,7 +191,7 @@ const Debts=(()=>{
     const parent=$('ownerPanel-revenue');
     if(!parent)return;
     const box=document.createElement('details');
-    box.innerHTML='<summary>💈 LifeSync · مزامنة الإيرادات</summary><p>إجمالي المقبوضات اليومية من 01/12/2026 في مساحة العائلة، بدون تفاصيل العملاء. المزامنة الساعة 23:59 بتوقيت القدس. لإلغاء الربط افتح إدارة LifeSync.</p><p id="lsState" role="status"></p><label>رمز الربط من إدارة LifeSync<input id="lsCode" dir="ltr" autocomplete="off" maxlength="32"></label><button type="button" id="lsPair">ربط الحساب</button> <button type="button" id="lsSync">مزامنة الآن</button>';
+    box.innerHTML='<summary>💈 LifeSync · مزامنة الإيرادات</summary><p>إجمالي المقبوضات اليومية من 01/12/2026 في مساحة العائلة، بدون تفاصيل العملاء. يتحقّق الخادم كل دقيقة ويرسل التغييرات تلقائيًا، حتى لو كان التطبيق مغلقًا. تُحتسب الدفعات حسب توقيت القدس. لإلغاء الربط افتح إدارة LifeSync.</p><p id="lsState" role="status"></p><label>رمز الربط من إدارة LifeSync<input id="lsCode" dir="ltr" autocomplete="off" maxlength="32"></label><button type="button" id="lsPair">ربط الحساب</button> <button type="button" id="lsSync">مزامنة الآن</button>';
     parent.querySelector('h2,h3')?.after(box);
     if(!box.isConnected)parent.prepend(box);
     let running=false;
@@ -205,7 +205,7 @@ const Debts=(()=>{
         const d=await api('/debts/lifesync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,code:op==='pair'?$('lsCode').value.trim():undefined})});
         if(op==='sync'||op==='pair')await load();
         if(ready)renderBusinessSummary();
-        state.textContent=d.connected?'متصل · '+(d.last?'آخر مزامنة '+displayDate(d.last):'بانتظار دفعات جديدة'):'غير متصل';
+        state.textContent=d.connected?'متصل · المزامنة تلقائية · '+(d.last?'آخر مزامنة '+displayDate(d.last):'بانتظار دفعات جديدة'):'غير متصل';
         if(d.connected&&d.importedVisits)state.textContent+=' · أُضيفت مواعيد حضور سابقة من 17/12 مرة واحدة: '+d.importedVisits+' بمجموع '+price(d.importedCents);
         if(op==='pair')$('lsCode').value='';
       }catch(e){state.textContent=e.message}
