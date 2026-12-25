@@ -5,6 +5,7 @@ const { protect, ownerOnly } = require('../middleware/authMiddleware');
 router.post('/register', auth.register);
 router.post('/login', auth.login);
 router.get('/me', protect, auth.me);
+router.get('/me/balance', protect, require('./customerBalance'));
 router.post('/me/instagram-followed', protect, auth.markInstagramFollowed);
 router.get('/customers', protect, ownerOnly, auth.listCustomers);
 router.post('/customers', protect, ownerOnly, auth.createCustomer);
