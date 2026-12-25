@@ -1,0 +1,64 @@
+.customer-page .card.customer-balance {
+  padding: 16px 18px 8px;
+  color: #20324a;
+  border-color: #f3b9bb;
+  box-shadow: 0 8px 24px rgba(25, 73, 126, .08);
+  font-variant-numeric: tabular-nums;
+}
+.customer-page .customer-balance::before { display: none; }
+.customer-balance .balance-heading,
+.customer-balance .balance-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.customer-balance .balance-heading { padding-bottom: 12px; }
+.customer-page .customer-balance .balance-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(15px, 4vw, 19px);
+  line-height: 1.4;
+  margin: 0;
+}
+.customer-balance svg {
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  border-radius: 50%;
+  background: #ffeff1;
+  color: #b7132b;
+}
+.customer-balance strong {
+  margin-right: auto;
+  color: #b30924;
+  font-size: clamp(26px, 7vw, 34px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.customer-balance .balance-row,
+.customer-balance summary {
+  padding: 9px 0;
+  border-top: 1px solid #e2e9f1;
+  font-size: 15px;
+  font-weight: 600;
+}
+.customer-balance summary { color: #1556a6; cursor: pointer; }
+.customer-balance .balance-row span { min-width: 0; overflow-wrap: anywhere; }
+.customer-balance .balance-row > span:only-child {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+}
+.customer-balance .balance-day { color: #536783; font-size: 14px; }
+.customer-balance details .balance-day { display: block; font-size: 13px; }
+.customer-balance .balance-row > bdi { margin-right: auto; font-weight: 750; }
+.customer-balance .balance-paid { color: #14753b; }
+@media (max-width: 375px) {
+  .customer-page .card.customer-balance { padding: 12px 12px 5px; }
+  .customer-balance svg { width: 28px; height: 28px; padding: 4px; }
+}
