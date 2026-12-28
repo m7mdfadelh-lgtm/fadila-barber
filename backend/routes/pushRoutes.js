@@ -7,6 +7,37 @@ const Conversation = require('../models/Conversation');
 const crypto = require('crypto');
 const { protect, ownerOnly } = require('../middleware/authMiddleware');
 
+const reminders = require('../services/rebooking');
+
+router.get('/rebooking', protect, ownerOnly, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const settings = await reminders.config();
+  res.json({...settings, haircuts: await reminders.servicesFor(settings)});
+});
+router.put('/rebooking', protect, ownerOnly, async (req, res) => {
+  const settings = reminders.validate(req.body);
+  if (!settings) return res.status(400).json({error:'تحقّق من الأيام والوقت ونص التذكير. يجب أن يكون التذكير الثاني بعد الأول.'});
+  const ids = settings.serviceIds;
+  if (ids.length && await require('../models/Service').countDocuments({_id: {$in: ids}}) !== ids.length) {
+    return res.status(400).json({error:'تغيّرت قائمة الخدمات. حدّث الصفحة واختر خدمات الحلاقة.'});
+  }
+  await reminders.Settings.updateOne({_id: 'shop'}, {$set: settings}, {upsert: true});
+  res.json({...settings, haircuts: await reminders.servicesFor(settings)});
+});
+router.get('/rebooking/preference', protect, async (req, res) => {
+  if (req.user.role !== 'customer') return res.sendStatus(403);
+  res.set('Cache-Control', 'private, no-store');
+  res.json({enabled: !await reminders.OptOut.exists({_id: req.user._id})});
+});
+router.put('/rebooking/preference', protect, async (req, res) => {
+  if (req.user.role !== 'customer') return res.sendStatus(403);
+  if (typeof req.body?.enabled !== 'boolean') return res.sendStatus(400);
+  const key = {_id: req.user._id};
+  if (req.body.enabled) await reminders.OptOut.deleteOne(key);
+  else await reminders.OptOut.updateOne(key, {$setOnInsert: key}, {upsert: true});
+  res.json({enabled: req.body.enabled});
+});
+
 async function recordCampaign({ owner, audience, title, body, customers, result }) {
   const deliveries = new Map((result.recipients || []).map((item) => [String(item.user), item]));
   const campaign = await PushCampaign.create({
