@@ -42,14 +42,26 @@ function setupAuth(){
 async function syncExistingPushSubscription(){try{if(!token()||!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)||Notification.permission!=='granted')return;const registration=await navigator.serviceWorker.ready,subscription=await registration.pushManager.getSubscription();if(subscription)await api('/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription})})}catch(error){console.error('Push account sync failed:',error)}}
 async function logout(){window.CustomerBalance?.stop();if(appointmentArchiveTimer){clearTimeout(appointmentArchiveTimer);appointmentArchiveTimer=null}const savedToken=token();try{if(savedToken&&'serviceWorker'in navigator){const registration=await navigator.serviceWorker.ready,subscription=await registration.pushManager.getSubscription();if(subscription)await fetch(`${API_URL}/push/subscribe`,{method:'DELETE',headers:{Authorization:`Bearer ${savedToken}`,'Content-Type':'application/json'},body:JSON.stringify({endpoint:subscription.endpoint}),keepalive:true})}}catch(error){console.error('Push logout cleanup failed:',error)}finally{localStorage.removeItem('token');location.href='index.html'+window.FadilaNotice.suffix()}}
 async function enterApp(){const welcome=el('welcomeView');welcome.classList.add('welcome-leaving');await new Promise(resolve=>setTimeout(resolve,360));welcome.classList.add('hidden');el('appContent').classList.remove('hidden');if(sessionUser){if(sessionUser.role==='owner'){sessionStorage.setItem('skipDashboardIntro','1');return location.href='dashboard.html'+window.FadilaNotice.suffix()}return showCustomer(sessionUser)}el('loginView').classList.remove('hidden')}
+function displayCustomerIdentity(user){
+ el('customerDrawerName').textContent=user.name||'';
+ el('customerDrawerPhone').textContent=user.phone||'';
+ el('welcome').textContent=`مرحباً ${user.name}`;
+}
+async function refreshCustomerIdentity(){
+ const {user}=await api('/auth/me',{cache:'no-store'});
+ if(!currentUser||user.id!==currentUser.id)return;
+ if(el('feedbackName').value===currentUser.name)el('feedbackName').value=user.name;
+ currentUser=sessionUser=user;
+ displayCustomerIdentity(user);
+}
 async function showCustomer(user){
  if(!user.birthDate){el('loginView').classList.add('hidden');return Club.birth()}
- currentUser=user;el('loginView').classList.add('hidden');el('customerView').classList.remove('hidden');el('messagesButton').classList.remove('hidden');el('customerRefreshButton').classList.remove('hidden');el('customerMenuButton').classList.remove('hidden');el('customerDrawerName').textContent=user.name||'';el('customerDrawerPhone').textContent=user.phone||'';el('welcome').textContent=`مرحباً ${user.name}`;window.CustomerBalance?.start(user);void syncExistingPushSubscription();void window.NotificationInbox.preference();el('feedbackName').value=user.name||'';await Promise.allSettled([loadServices(),loadAppointments(),loadFeedback(),loadGalleryPreview()]);
+ currentUser=user;el('loginView').classList.add('hidden');el('customerView').classList.remove('hidden');el('messagesButton').classList.remove('hidden');el('customerRefreshButton').classList.remove('hidden');el('customerMenuButton').classList.remove('hidden');displayCustomerIdentity(user);window.CustomerBalance?.start(user);void syncExistingPushSubscription();void window.NotificationInbox.preference();el('feedbackName').value=user.name||'';await Promise.allSettled([loadServices(),loadAppointments(),loadFeedback(),loadGalleryPreview()]);
  await Club.load();
  const tapped=await window.FadilaNotice.ready(window.NotificationInbox.open,token());
  if(!tapped){await loadMessages();await applyBookingDeepLink();maybeShowFeedbackPrompt()}
  updateNotificationState()}
-async function refreshCustomerData(){window.CustomerBalance?.refresh();const button=el('customerRefreshButton');button.disabled=true;button.classList.add('is-refreshing');try{await Promise.all([loadServices(),loadAppointments(),loadFeedback(),loadGalleryPreview()]);await Club.load();await loadMessages();maybeShowFeedbackPrompt()}catch(error){alert(error.message)}finally{button.disabled=false;button.classList.remove('is-refreshing')}}
+async function refreshCustomerData(){window.CustomerBalance?.refresh();const button=el('customerRefreshButton');button.disabled=true;button.classList.add('is-refreshing');try{await Promise.all([refreshCustomerIdentity(),loadServices(),loadAppointments(),loadFeedback(),loadGalleryPreview()]);await Club.load();await loadMessages();maybeShowFeedbackPrompt()}catch(error){alert(error.message)}finally{button.disabled=false;button.classList.remove('is-refreshing')}}
 function setBookingFormOpen(open){
   const fields=el('bookingFields'),button=el('bookingToggle');
   fields.classList.toggle('hidden',!open);

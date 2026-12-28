@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Appointment = require('../models/Appointment');
+const WaitlistEntry = require('../models/WaitlistEntry');
+const { Ledger } = require('../services/ledger');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'development-only-change-me';
 
@@ -117,15 +119,23 @@ exports.listCustomers = async (req, res) => {
 exports.updateCustomer = async (req, res) => {
   try {
     const updates = req.body || {};
+    const hasName = Object.prototype.hasOwnProperty.call(updates, 'name');
     const hasUsername = Object.prototype.hasOwnProperty.call(updates, 'username');
     const hasPhone = Object.prototype.hasOwnProperty.call(updates, 'phone');
     const hasPassword = Object.prototype.hasOwnProperty.call(updates, 'password');
     const hasOwnerNotes = Object.prototype.hasOwnProperty.call(updates, 'ownerNotes');
-    if (!hasUsername && !hasPhone && !hasPassword && !hasOwnerNotes) {
+    if (!hasName && !hasUsername && !hasPhone && !hasPassword && !hasOwnerNotes) {
       return res.status(400).json({ success: false, error: 'لم يتم إرسال بيانات للتحديث' });
     }
     const user = await User.findOne({ _id: req.params.id, role: 'customer' });
     if (!user) return res.status(404).json({ success: false, error: 'لم يتم العثور على الزبون' });
+    if (hasName) {
+      const name = typeof updates.name === 'string' ? updates.name.trim() : '';
+      if (name.length < 2 || name.length > 50 || !/^[\p{L}\p{M} .’'״׳"-]+$/u.test(name) || !/\p{L}/u.test(name)) {
+        return res.status(400).json({success:false, error:'أدخل اسمًا صحيحًا من حرفين إلى 50 حرفًا'});
+      }
+      user.name = name;
+    }
     if (hasUsername) {
       const username = String(updates.username || '').trim().toLowerCase();
       if (!username) return res.status(400).json({ success: false, error: 'اسم المستخدم مطلوب' });
@@ -153,17 +163,32 @@ exports.updateCustomer = async (req, res) => {
       if (ownerNotes.length > 500) return res.status(400).json({ success: false, error: 'الملاحظة طويلة جداً' });
       user.ownerNotes = ownerNotes;
     }
-    await user.save();
-    if (phoneChanged) {
-      await Appointment.updateMany(
-        { customer: user._id },
-        { $set: { customerPhone: user.phone, customerName: user.name } }
-      );
+    if (user.isModified('name') || phoneChanged) {
+      // Keep saved labels in sync by account ID, even for shared legacy numbers.
+      const appointmentFields = { customerName: user.name };
+      const ledgerFields = { name: user.name };
+      if (phoneChanged) {
+        appointmentFields.customerPhone = user.phone;
+        ledgerFields.phone = user.phone;
+      }
+      await User.db.transaction(async session => {
+        await user.save({session});
+        await Appointment.updateMany({customer:user._id}, {$set:appointmentFields}, {session});
+        if (hasName) {
+          await WaitlistEntry.updateMany({customer:user._id}, {$set:{customerName:user.name}}, {session});
+        }
+        await Ledger.updateOne({_id:String(user._id)}, {$set:ledgerFields}, {session});
+      });
+    } else {
+      await user.save();
     }
     res.json({ success: true, user: user.toSafeObject() });
   } catch (error) {
     if (error.code === 11000 && error.keyPattern?.reservedPhone) return duplicatePhone(res);
-    const message = error.code === 11000 ? 'اسم المستخدم موجود مسبقاً' : (error.message || 'تعذر تحديث بيانات الزبون');
+    if (error.name === 'VersionError') {
+      return res.status(409).json({success:false, error:'تغيّرت بيانات الزبون. حدّث الصفحة وحاول مجدداً'});
+    }
+    const message = error.code === 11000 ? 'اسم المستخدم موجود مسبقاً' : 'تعذر تحديث بيانات الزبون';
     res.status(400).json({ success: false, error: message });
   }
 };
