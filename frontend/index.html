@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="app.css?v=62">
 <link rel="stylesheet" href="club.css?v=1">
   <link rel="stylesheet" href="balance.css?v=1">
+<link rel="stylesheet" href="notifications.css?v=1">
 </head>
 <body class="customer-page">
   <div id="installGate" class="gate hidden">
@@ -71,7 +72,7 @@
         <div class="customer-nav-profile"><span aria-hidden="true">👤</span><div><strong id="customerDrawerName"></strong><small id="customerDrawerPhone"></small></div></div>
         <button type="button" class="customer-nav-item" data-customer-nav="appointments"><span aria-hidden="true">▣</span> مواعيدي</button>
         <button id="messagesButton" class="customer-nav-item hidden" type="button"><span aria-hidden="true">✉</span><span class="customer-nav-item-label">الرسائل</span><b id="messagesBadge" class="messages-badge hidden">0</b></button>
-        <section id="notificationCard" class="card customer-nav-notifications"><h2>الإشعارات</h2><p id="notificationState" class="muted">لتلقي تحديثات المواعيد وتذكيراً قبل الموعد بيوم، يرجى السماح بالإشعارات.</p></section>
+        <section id="notificationCard" class="card customer-nav-notifications"><h2>الإشعارات</h2><p id="notificationState" class="muted">لتلقي تحديثات المواعيد وتذكيراً قبل الموعد بيوم، يرجى السماح بالإشعارات.</p><label class="reminder-toggle hidden"><input type="checkbox" id="bookingReminderOptIn" disabled> تذكيري بحجز موعد جديد بعد الحلاقة</label></section>
         <button id="enableNotifications" class="secondary customer-nav-item" type="button">تفعيل الإشعارات</button>
         <button id="customerRefreshButton" class="secondary customer-nav-item hidden" type="button"><span aria-hidden="true">↻</span> تحديث البيانات</button>
         <button class="secondary customer-nav-item" id="logoutButton" type="button">تسجيل الخروج</button>
@@ -181,5 +182,5 @@
       </div>
     </section>
   </div>
-  <script src="club.js?v=5"></script><script src="config.js?v=38"></script><script src="pwa.js?v=39"></script><script src="balance.js?v=1"></script><script src="app.js?v=60"></script>
+  <script src="club.js?v=5"></script><script src="config.js?v=38"></script><script src="pwa.js?v=45"></script><script src="balance.js?v=1"></script><script src="notifications.js?v=1"></script><script src="app.js?v=61"></script>
 </body></html>

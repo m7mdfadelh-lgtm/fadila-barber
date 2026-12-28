@@ -1,0 +1,39 @@
+.message-item.notice-selected {
+  outline: 2px solid #1867c9;
+  outline-offset: -2px;
+  background: #edf6ff;
+  scroll-margin: 12px;
+}
+.owner-page .reminders {
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid #ccdef3;
+  background: #f5f9ff;
+  color: #163050;
+  border-radius: 16px;
+}
+.reminders summary { font-weight: 750; cursor: pointer; line-height: 1.8; }
+.reminders summary small { display:block; color:#4a6380; font-size:13px; font-weight:500; }
+.reminder-state {
+  display: inline-block;
+  padding: 0 9px;
+  margin-inline-start: 5px;
+  font-size: 12px;
+  border-radius: 12px;
+  background:#e5eaf1;
+  color:#475467;
+}
+.reminder-state.running { background:#dcf6e7; color:#14613c; }
+.reminders form { margin-top:12px; border-top:1px solid #d6e3f3; }
+.reminders form p:not(.message) { color:#465c78; font-size:14px; margin:10px 0; }
+.reminders fieldset { min-width:0; margin:16px 0; padding:10px; border:1px solid #cfdfef; border-radius:12px; }
+.reminders legend { font-size:14px; font-weight:bold; padding-inline:5px; }
+.reminders .reminder-schedule { display:grid; grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); gap:10px; }
+body .card label.reminder-toggle { display:flex; align-items:center; gap:9px; margin:12px 0; font-weight:600; font-size:14px; cursor:pointer; }
+body .card .reminder-toggle input[type="checkbox"] {
+  width:18px; height:18px; min-height:18px; flex:0 0 18px; margin:0; padding:0;
+  accent-color:#1768d1; box-shadow:none;
+}
+.reminders .reminder-services { max-height:165px; overflow:auto; }
+.reminders input[type=time] { min-width:0; box-sizing:border-box; }
+.reminders textarea { line-height:1.65; }
