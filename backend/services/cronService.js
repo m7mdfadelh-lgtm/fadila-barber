@@ -9,6 +9,10 @@ class CronService {
   start() {
     if (this.task) return;
     this.task = cron.schedule('* * * * *', () => this.checkReminders(), { timezone: 'Asia/Jerusalem' });
+    // Independent of appointment alerts so a failure does not block either job.
+    const rebook = () => require('./rebooking').run().catch(e => console.error('Rebooking:', e.name));
+    this.rebookTask = cron.schedule('* * * * *', rebook, {timezone: 'Asia/Jerusalem', noOverlap: true});
+    rebook();
     const runClub = () => require('./club').daily().catch(e => console.error('Club:',e.message));
     this.clubTask = cron.schedule('0 9-23 * * *', runClub, {timezone:'Asia/Jerusalem'});
     if (new Date().getHours()>=9) runClub();
@@ -18,6 +22,7 @@ class CronService {
   }
 
   stop() {
+    this.rebookTask?.stop();
     this.clubTask?.stop();
     if (this.task) this.task.stop();
     if (this.dailyReportTask) this.dailyReportTask.stop();

@@ -7,7 +7,7 @@
   <p id="message" class="message" role="status" aria-live="polite"></p>
 </form></main>
 <script src="config.js?v=38"></script>
-<script src="pwa.js?v=44"></script>
+<script src="pwa.js?v=45"></script>
 <script>
 const form = document.getElementById('adminLogin');
 const button = document.getElementById('login');
@@ -42,7 +42,7 @@ form.addEventListener('submit', async event => {
     } catch {
       return showError('تعذر حفظ تسجيل الدخول. اسمح بتخزين بيانات الموقع في المتصفح.');
     }
-    location.href = 'dashboard.html';
+    location.href = 'dashboard.html' + window.FadilaNotice.suffix();
   } catch {
     showError(controller.signal.aborted ? 'انتهت مهلة الاتصال. حاول مجددًا.' : 'تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت ثم حاول مجددًا.');
   } finally {
