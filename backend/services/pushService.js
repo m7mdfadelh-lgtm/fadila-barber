@@ -58,9 +58,19 @@ exports.saveMessagesForUsers = async (userIds, payload) => {
   return { saved: validUserIds.length };
 };
 
+// The fragment survives a login redirect without putting notification metadata
+// in web server logs. Conversation IDs only come from the signed-in inbox.
+function notificationUrl(payload) {
+  const owner = payload.url?.startsWith('./dashboard.html');
+  const page = owner ? './dashboard.html' : './index.html';
+  const action = !owner && payload.tag?.startsWith('rebook-') ? 'booking' : 'messages';
+  return page + '#' + action + '=' + encodeURIComponent(payload.tag || '');
+}
+
 exports.sendToUsers = async (userIds, payload, { includeRecipients = false } = {}) => {
   const validUserIds = userIds.filter(Boolean);
   if (!validUserIds.length) return { sent: 0, failed: 0, ...(includeRecipients ? { recipients: [] } : {}) };
+  if (!payload.tag) payload = {...payload, tag: 'message-' + Date.now()};
   await exports.saveMessagesForUsers(validUserIds, payload);
   await configure();
   const subscriptions = await PushSubscription.find({ user: { $in: validUserIds } });
@@ -71,7 +81,9 @@ exports.sendToUsers = async (userIds, payload, { includeRecipients = false } = {
     const recipient = recipients?.get(String(subscription.user));
     if (recipient) recipient.attempted += 1;
     try {
-      await webpush.sendNotification({ endpoint: subscription.endpoint, keys: subscription.keys }, JSON.stringify({ ...payload, conversationIds: undefined, messageBody: undefined }));
+      await webpush.sendNotification({ endpoint: subscription.endpoint, keys: subscription.keys }, JSON.stringify({
+        title: payload.title, body: payload.body, tag: payload.tag, url: notificationUrl(payload)
+      }), payload.tag.startsWith('rebook-') ? {TTL: 3600} : {});
       sent += 1;
       if (recipient) recipient.sent += 1;
     } catch (error) {
