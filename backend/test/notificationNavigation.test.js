@@ -137,5 +137,8 @@ browserTest('all entry pages carry the new notification scripts and preserve the
   }
   for (const name of ['admin.html','app.js','dashboard.js'])assert.match(source(name),/FadilaNotice\.suffix\(\)/);
   const sw=source('sw.js');
-  for (const asset of ['notifications.js?v=1','dashboard.js?v=86','app.js?v=61','rebooking.js?v=1'])assert.ok(sw.includes(asset));
+  for (const [page, file] of [['index.html','app.js'],['dashboard.html','dashboard.js'],['index.html','notifications.js'],['dashboard.html','rebooking.js']]) {
+    const asset=source(page).split('src="').find(path=>path.startsWith(file+'?v='))?.split('"')[0];
+    assert.ok(asset && sw.includes("'./"+asset+"'"),file+' version must match '+page);
+  }
 });
