@@ -1,0 +1,59 @@
+name: Check iOS simulator
+on:
+  push:
+    branches: [ios-simulator-check]
+permissions:
+  contents: read
+jobs:
+  ios:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Select Xcode 26
+        if: runner.os == 'macOS'
+        run: |
+          SDK=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          if [ -n "$SDK" ]; then echo "DEVELOPER_DIR=$SDK/Contents/Developer" >> "$GITHUB_ENV"; fi
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:app -- ios
+      - name: Verify generated iOS project
+        run: |
+          test -f ios/App/App.xcodeproj/project.pbxproj
+          test -f ios/App/App/public/native.js
+          grep -q NSFaceIDUsageDescription ios/App/App/Info.plist
+          grep -q capacitorDidRegisterForRemoteNotifications ios/App/App/AppDelegate.swift
+          grep -q 'native.js' ios/App/App/public/index.html
+          cmp ios/App/App/public/agenda.js ../frontend/agenda.js
+          cmp ios/App/App/public/access.js ../frontend/access.js
+      - name: Archive the Xcode project and its locked build inputs
+        if: runner.os == 'Linux'
+        run: |
+          cd ..
+          zip -q -r Fadila-iOS-project.zip frontend mobile/ios mobile/capacitor.config.json mobile/package.json mobile/package-lock.json mobile/prepare.mjs mobile/native.mjs mobile/README.md
+      - name: Build unsigned simulator app
+        if: runner.os == 'macOS'
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath output CODE_SIGNING_ALLOWED=NO build
+          cd output/Build/Products/Debug-iphonesimulator
+          ditto -c -k --keepParent App.app ../../../../Fadila-simulator.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: fadila-ios-${{ runner.os == 'macOS' && 'simulator' || 'xcode-project' }}
+          path: |
+            Fadila-iOS-project.zip
+            mobile/Fadila-simulator.zip
+          if-no-files-found: error
+          retention-days: 7
