@@ -10,11 +10,13 @@
 <link rel="stylesheet" href="club.css?v=1">
   <link rel="stylesheet" href="balance.css?v=1">
 <link rel="stylesheet" href="notifications.css?v=1">
+<link rel="stylesheet" href="upgrade.css?v=1">
 </head>
 <body class="customer-page">
   <div id="installGate" class="gate hidden">
     <div class="gate-card"><img src="images/Logo.png" alt="Fadila"><h1>تثبيت التطبيق</h1>
-      <p>للمتابعة، يجب إضافة Fadila إلى الشاشة الرئيسية.</p>
+      <p>يمكنك إضافة Fadila إلى الشاشة الرئيسية لسهولة الوصول.</p>
+      <button id="skipInstall" class="secondary">متابعة في المتصفح</button>
       <button id="installButton" class="hidden">ثبّت الآن</button>
       <div id="iosInstructions" class="install-guide hidden"><strong>iPhone / iPad</strong><ol><li>افتح الموقع في Safari.</li><li>اضغط زر المشاركة <b>□↑</b>.</li><li>اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة».</li></ol></div>
       <div id="androidInstructions" class="install-guide hidden"><strong>Android</strong><ol><li>افتح الموقع في Chrome.</li><li>اضغط قائمة المتصفح <b>⋮</b>.</li><li>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» ثم وافق.</li></ol></div>
@@ -36,12 +38,12 @@
     <section id="loginView" class="card hidden">
       <form id="loginForm">
         <h2>تسجيل الدخول</h2>
-        <label>رقم الهاتف المسجّل<input id="username" name="phone" type="tel" dir="ltr" placeholder="05XXXXXXXX" autocomplete="username" required></label>
+        <label>رقم الهاتف أو اسم المستخدم<input id="username" name="identifier" type="text" dir="ltr" autocapitalize="none" spellcheck="false" autocomplete="username" required></label>
         <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
         <button id="loginButton">دخول</button>
         <p id="loginMessage" class="message" role="alert"></p>
         <button type="button" class="secondary" id="openRegister">إنشاء حساب جديد</button>
-        <details><summary>نسيت كلمة المرور؟</summary><p>تواصل مع صاحب المحل لإعادة تعيين كلمة المرور لحسابك الحالي.</p></details>
+        <button id="bioOpen" hidden type="button">الدخول بالوجه أو البصمة</button><button type="button" id="recoveryOpen">نسيت كلمة المرور؟</button>
       </form>
       <form id="registerForm" class="hidden">
         <h2>إنشاء حساب جديد</h2>
@@ -75,8 +77,11 @@
         <section id="notificationCard" class="card customer-nav-notifications"><h2>الإشعارات</h2><p id="notificationState" class="muted">لتلقي تحديثات المواعيد وتذكيراً قبل الموعد بيوم، يرجى السماح بالإشعارات.</p><label class="reminder-toggle hidden"><input type="checkbox" id="bookingReminderOptIn" disabled> تذكيري بحجز موعد جديد بعد الحلاقة</label></section>
         <button id="enableNotifications" class="secondary customer-nav-item" type="button">تفعيل الإشعارات</button>
         <button id="customerRefreshButton" class="secondary customer-nav-item hidden" type="button"><span aria-hidden="true">↻</span> تحديث البيانات</button>
+        <button class="secondary customer-nav-item" id="guideOpen" type="button">كيف أحجز موعدًا؟</button>
+        <button class="secondary customer-nav-item" id="accountOpen" type="button">إعدادات الحساب</button>
         <button class="secondary customer-nav-item" id="logoutButton" type="button">تسجيل الخروج</button>
       </nav>
+      <button id="repeatLastBooking" class="secondary compact hidden" type="button">احجز خدمتك السابقة</button>
       <section id="customerGallerySection" class="card customer-gallery-card hidden" aria-labelledby="customerGalleryTitle">
         <div class="customer-gallery-heading"><div><h2 id="customerGalleryTitle">معرض الأعمال</h2><p>شاهد بعض أعمالنا قبل اختيار خدمتك</p></div><a class="customer-gallery-all" href="gallery.html">عرض الكل</a></div>
         <div id="customerGalleryPreview" class="customer-gallery-grid" aria-label="صور من أعمال فاديلا"></div>
@@ -87,7 +92,7 @@
           <span class="booking-toggle-copy"><span class="booking-toggle-title" role="heading" aria-level="2">حجز موعد</span><span id="bookingToggleHint" class="booking-toggle-hint">اضغط لاختيار الخدمة والتاريخ والساعة</span></span><span id="bookingToggleIcon" class="booking-toggle-icon" aria-hidden="true">⌄</span>
         </button>
         <div id="bookingFields" class="booking-fields hidden">
-          <button id="repeatLastBooking" class="secondary compact hidden" type="button">حجز نفس الخدمة السابقة</button>
+
           <label>الخدمة<select id="service"><option value="">اختر خدمة</option></select></label>
           <div class="grid-two customer-booking-date-time"><label>التاريخ<input id="date" type="date"></label><label>الساعة<select id="time" disabled><option value="">اختر خدمة وتاريخاً</option></select></label></div>
           <label>ملاحظة (اختياري)<textarea id="bookingNotes" maxlength="500" rows="3" placeholder="أضف أي تفاصيل تساعدنا"></textarea></label>
@@ -182,5 +187,5 @@
       </div>
     </section>
   </div>
-  <script src="club.js?v=5"></script><script src="config.js?v=38"></script><script src="pwa.js?v=45"></script><script src="balance.js?v=1"></script><script src="notifications.js?v=1"></script><script src="app.js?v=62"></script>
+  <script src="club.js?v=5"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=1"></script><script src="balance.js?v=1"></script><script src="notifications.js?v=1"></script><script src="app.js?v=63"></script>
 </body></html>

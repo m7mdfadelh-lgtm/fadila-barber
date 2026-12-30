@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="club.css?v=3">
 <link rel="stylesheet" href="debts.css?v=1">
 <link rel="stylesheet" href="notifications.css?v=1">
+<link rel="stylesheet" href="upgrade.css?v=1">
 </head>
 <body class="owner-page">
 
@@ -187,6 +188,7 @@
   <button type="button" data-owner-target="create-customer"><span>⊕</span> إنشاء حساب زبون</button>
   <button type="button" data-owner-target="one-off-reminders"><span>◉</span> تذكير الزبائن</button>
   <button type="button" data-owner-target="gallery"><span>▧</span> معرض الأعمال</button>
+  <button id="accountOpen" type="button"><span>⚙</span> إعدادات الحساب</button>
   <button id="logout" class="owner-nav-logout" type="button"><span aria-hidden="true">↪</span> تسجيل الخروج</button>
 </nav>
 <style>
@@ -207,13 +209,30 @@
     <button value="cancel" type="submit" class="back" autofocus>العودة للتعديل</button>
   </form>
 </dialog>
+<dialog id="slotEdit" class="fad-dialog" aria-labelledby="slotTitle"><form method="dialog">
+  <h2 id="slotTitle">تعديل الموعد</h2>
+  <div id="slotNew"><label>الزبون<select id="slotCustomer"></select></label>
+    <div id="slotGuest"><label>الاسم<input id="guestName" maxlength="50"></label><label>الهاتف<input type="tel" id="guestPhone" dir="ltr" maxlength="10"></label></div>
+    <label>الخدمة<select id="slotService"></select></label>
+  </div>
+  <label>اليوم<input type="date" id="slotWhen"></label>
+  <div class="slot-pair"><label>الساعة<input type="time" dir="ltr" id="slotTime" step="300"></label>
+    <label>المدة بالدقائق<input id="slotDuration" inputmode="numeric" type="number" min="5" max="720" step="5"></label></div>
+  <p id="slotEnd" role="status"></p><button class="secondary" type="button" id="slotSnap">ابدأ عند نهاية الموعد السابق</button>
+  <p class="message error" id="slotError" role="alert"></p>
+  <button id="slotPrepare" type="button">معاينة في الجدول</button>
+  <button id="slotRemove" class="secondary" type="button">تراجع عن تعديل هذا الموعد</button>
+  <button class="secondary" formnovalidate>إغلاق</button>
+</form></dialog>
+<dialog id="agendaLog" class="fad-dialog"><form method="dialog"><h2>آخر تعديلات الجدول</h2>
+  <div id="agendaEntries"></div><button>إغلاق</button></form></dialog>
 <div id="timelineModal" class="timeline-modal hidden" role="dialog" aria-modal="true" aria-labelledby="timelineTitle">
   <div class="timeline-modal-card">
     <div class="timeline-modal-header"><div><h2 id="timelineTitle">تعديل الخط الزمني</h2><p id="timelineDateLabel" class="muted"></p></div><button id="closeTimeline" class="secondary compact" type="button">إغلاق</button></div>
-    <p class="timeline-help">اسحب الموعد لتغيير الساعة بفواصل 5 دقائق، أو اسحب الحافة السفلية لتغيير مدة الموعد. يمكنك ترتيب عدة تغييرات ثم اختيار حفظها مع إشعار العملاء أو بدونه.</p>
+    <p class="timeline-help">اسحب الموعد لنقله أو حافته لتغيير مدته كل 5 دقائق. اضغط على الأخضر لإضافة موعد.</p>
+    <div class="agenda-tools"><b id="agendaSummary"></b><button id="agendaAdd">＋ موعد</button><button class="secondary" id="agendaUndo">تراجع</button><button class="secondary" id="agendaHistory">السجل</button></div>
     <div id="timelineScroll" class="timeline-scroll"><div id="timelineGrid" class="timeline-grid"></div></div>
-    <div id="moveDatePanel" class="timeline-move-date-panel hidden"><div><strong id="moveDateCustomer"></strong><span>اختر التاريخ الجديد</span></div><label>التاريخ الجديد<input id="moveDateInput" type="date"></label><div class="timeline-move-date-actions"><button id="confirmMoveDate" type="button">تأكيد النقل</button><button id="cancelMoveDate" class="secondary" type="button">إلغاء</button></div></div>
-    <div class="timeline-footer"><p id="timelineMessage" class="message"></p><button id="applyTimelineChanges" class="hidden" type="button">حفظ التغييرات</button></div>
+    <div class="timeline-footer"><p role="status" id="timelineMessage" class="message"></p><button id="applyTimelineChanges" class="hidden" type="button">حفظ التغييرات</button></div>
   </div>
 </div>
 <div id="ownerMessagesPanel" class="owner-messages-panel hidden" role="dialog" aria-modal="true" aria-labelledby="ownerMessagesTitle"><div class="owner-messages-card"><div class="owner-messages-header"><h2 id="ownerMessagesTitle">رسائل صاحب المحل</h2><div class="owner-messages-header-actions"><button id="closeOwnerMessages" class="secondary compact" type="button">إغلاق</button></div></div><div id="messageBulkBar" class="message-bulk-bar hidden"><label><input id="selectAllMessages" type="checkbox"> اختيار الكل</label><span id="selectedMessagesCount">0 محددة</span><button id="deleteSelectedMessages" type="button" class="danger compact" disabled>حذف المحدد</button></div><div id="ownerMessagesList" class="messages-list"></div></div></div>
@@ -236,5 +255,5 @@
       </div>
     </section>
   </div>
-<script src="club.js?v=5"></script><script src="config.js?v=43"></script><script src="pwa.js?v=45"></script><script src="debts.js?v=5"></script><script src="notifications.js?v=1"></script><script src="rebooking.js?v=1"></script><script src="dashboard.js?v=87"></script>
+<script src="club.js?v=5"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=1"></script><script src="debts.js?v=5"></script><script src="notifications.js?v=1"></script><script src="rebooking.js?v=1"></script><script src="agenda.js?v=1"></script><script src="dashboard.js?v=88"></script>
 </body></html>
