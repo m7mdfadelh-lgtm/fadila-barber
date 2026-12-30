@@ -1,0 +1,123 @@
+name: Fadila simulator previews
+on:
+  push:
+    branches: [store-captures]
+    paths: ['.github/workflows/simulator-captures.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15-intel
+    timeout-minutes: 24
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Prepare an unsigned simulator build
+        run: |
+          SDK=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          export DEVELOPER_DIR="$SDK/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcrun simctl list runtimes
+          xcrun simctl list devices available | head -80
+          npm ci --no-audit --no-fund
+          npm run prepare:app -- ios
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath output CODE_SIGNING_ALLOWED=NO build
+      - name: Isolate this simulator copy and load fictitious local fixtures
+        run: |
+          app="$PWD/output/Build/Products/Debug-iphonesimulator/App.app"
+          echo "APP_PATH=$app" >> "$GITHUB_ENV"
+          cat > "$app/public/config.js" <<'FIXTURE'
+          (() => {
+            window.FADILA_API_URL='https://fixtures.invalid';
+            const user={id:'sample',role:'customer',name:'آدم',phone:'05XXXXXXXX',birthDate:'2000-01-01',instagramFollowed:true};
+            const shot=Number(localStorage.getItem('next-shot')||0);
+            localStorage.setItem('next-shot',String(shot+1));
+            localStorage.setItem('token','sample-only');
+            localStorage.setItem('push-later-sample',String(Date.now()+86400000));
+            sessionStorage.setItem('feedbackPromptDismissed:sample','1');
+            const day=n=>new Date(Date.now()+86400000*n).toISOString().slice(0,10);
+            const service='حلاقة شعر ولحية';
+            const booking=(_id,days,time,kind)=>({_id,date:day(days)+'T11:00:00Z',time,duration:30,service:kind,status:days>0?'confirmed':'completed'});
+            const message=(_id,title,body,n,tag)=>({_id,title,body,tag,createdAt:new Date(Date.now()-n*86400000).toISOString(),readAt:n?new Date().toISOString():null});
+            const pages={
+              '/auth/me':{user},'/auth/me/balance':{balance:0},'/services':[{name:service,price:70,duration:30},{name:'حلاقة شعر',price:50,duration:25}],
+              '/appointments':{data:[booking('a',2,'15:30',service),booking('b',16,'17:00','حلاقة شعر'),booking('c',-14,'11:30',service)]},
+              '/messages':{unreadCount:1,data:[
+                message('one','تم تأكيد موعدك','موعدك للحلاقة الساعة 15:30. بنستناك في فاديلا!',0,'visit'),
+                message('two','وقت حلاقتك الجاية؟','اختَر الخدمة والوقت المناسب إلك واحجز موعدك من التطبيق.',1,'rebook-demo'),
+                message('three','نقطة جديدة','صار معك ٨ نقاط في بطاقة الزيارات. شكرًا لزيارتك!',14,'loyalty')
+              ]},
+              '/club':{loyalty:true,stamps:8,target:10,discount:100,stampMonths:4,rewards:[],birthdayRule:{visits:4,months:3,recent:30}},
+              '/feedback':{data:[],ratingCount:0},'/gallery':[]
+            };
+            window.fetch=async(input,options={})=>{
+              const url=new URL(input.url||input,location.href);
+              if(url.origin!==window.FADILA_API_URL||options.method&&options.method!=='GET')throw Error('Only local fixture GETs allowed');
+              const data=url.pathname.includes('/available/')?{availableSlots:['15:30','16:15','17:00']}:(pages[url.pathname]||{enabled:true});
+              return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
+            };
+            window.addEventListener('load',async()=>{
+              const by=id=>document.getElementById(id);
+              for(let i=0;i<80 && !by('club').textContent;i++)await new Promise(r=>setTimeout(r,100));
+              if(shot===0||shot===1){
+                setBookingFormOpen(true);
+                by('service').value=service;
+                by('date').value=day(2);
+                await loadSlots();
+                by('time').value='15:30';
+                if(shot===1)by('bookingCard').scrollIntoView({block:'start'});
+              }
+              if(shot===2)await openMessages();
+              if(shot===3)by('myAppointments').scrollIntoView({block:'start'});
+              if(shot===4)by('guideOpen').click();
+            });
+          })();
+          FIXTURE
+          node --check "$app/public/config.js"
+          test -z "$(grep -i railway "$app/public/config.js" || true)"
+          codesign --force --deep --sign - "$app"
+      - name: Capture native screens on phone and tablet
+        run: |
+          mkdir -p previews
+          xcrun simctl list -j devices available > devices.json
+          python3 - <<'PY' > devices.txt
+          import json,re
+          groups=json.load(open('devices.json'))['devices']
+          devices=[d for k,v in groups.items() if '.iOS-' in k for d in v]
+          for mode,pattern in [('iPhone',r'iPhone (1[5678])( Pro)?$'),('iPad',r'iPad Pro (13-inch|.12.9-inch)')]:
+              candidates=[d for d in devices if re.search(pattern,d['name'])]
+              if candidates:print(mode,candidates[-1]['udid'])
+          PY
+          cat devices.txt
+          grep -q iPhone devices.txt
+          capture() {
+            model="$1"
+            device="$2"
+            xcrun simctl bootstatus "$device" -b
+            xcrun simctl ui "$device" appearance light
+            xcrun simctl status_bar "$device" override --time '9:41' --wifiBars 3 --batteryState charged --batteryLevel 100 || true
+            xcrun simctl install "$device" "$APP_PATH"
+            for frame in 01-visits 02-booking 03-messages 04-appointments 05-guide; do
+              xcrun simctl launch --terminate-running-process "$device" com.fadilabarber.app
+              sleep 10
+              xcrun simctl io "$device" screenshot "previews/$model-$frame.png"
+            done
+            xcrun simctl shutdown "$device"
+          }
+          while read -r model device; do capture "$model" "$device" </dev/null; done < devices.txt
+          sips -g pixelWidth -g pixelHeight previews/*.png
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: fadila-screen-previews
+          path: mobile/previews/*.png
+          if-no-files-found: error
+          retention-days: 7
