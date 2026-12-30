@@ -129,3 +129,24 @@ test('all fields exist once, scripts compile together and the install prompt no 
   assert.match(source('app.js'),/identifier:identifier.value/);
   assert.ok(!source('pwa.js').includes('if(gate&&!isStandalone()&&!window.FadilaNotice'));
 });
+
+for (const same of [true,false]) test('approve a time change '+(same?'preserving the custom visit':'using the new service terms'),async t=>{
+  const {resolveChangeRequest}=require('../controllers/appointmentChangeRequestController');
+  const [visit]=rows();
+  visit.duration=25;
+  const requestedService=same?visit.service:'خدمة مختلفة';
+  visit.changeRequest={action:'change',status:'pending',requestedService,requestedDate:date,requestedTime:'15:55'};
+  t.mock.method(Visit,'findById',async()=>visit);
+  t.mock.method(Visit,'find',async()=>[]);
+  t.mock.method(Hours,'findOne',async()=>settings);
+  t.mock.method(Service,'findOne',async()=>({name:requestedService,price:85,duration:45}));
+  t.mock.method(require('../services/club'),'applyChange',async()=>{});
+  t.mock.method(require('../models/Message'),'deleteMany',async()=>{});
+  t.mock.method(require('../services/pushService'),'sendToUser',async()=>({sent:0}));
+  t.mock.method(agenda,'record',async()=>{});
+  const res=response();
+  await resolveChangeRequest({user:{role:'owner',_id:first},params:{id:first},body:{decision:'approved'}},res);
+  assert.equal(res.code,200);
+  assert.equal(visit.time,'15:55');
+  assert.deepEqual([visit.duration,visit.price],same?[25,60]:[45,85]);
+});
