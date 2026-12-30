@@ -13,7 +13,7 @@ exports.updateAppointment = async (req, res) => {
     if (req.user.role !== 'owner') return res.status(403).json({ success: false, error: 'يمكن لصاحب المحل فقط تحديث موعد' });
     const appointment = await Appointment.findById(req.params.id);
     if (!appointment) return res.status(404).json({ success: false, error: 'لم يتم العثور على الموعد' });
-    const previous = { date: getJerusalemDateString(appointment.date), time: appointment.time, service: appointment.service, status: appointment.status };
+    const previous = { date: getJerusalemDateString(appointment.date), time: appointment.time, service: appointment.service, duration: appointment.duration, status: appointment.status };
     const service = String(req.body.service ?? appointment.service);
     const serviceDoc = await Service.findOne({ name: service });
     if (!serviceDoc) return res.status(400).json({ success: false, error: 'لم يتم العثور على الخدمة' });
@@ -21,7 +21,8 @@ exports.updateAppointment = async (req, res) => {
     const time = String(req.body.time || appointment.time);
     const status = String(req.body.status || appointment.status);
     if (!allowed.includes(status)) return res.status(400).json({ success: false, error: 'حالة الموعد غير صالحة' });
-    const duration = Number(req.body.duration || serviceDoc.duration);
+    const duration = Number(req.body.duration ?? (service===previous.service ? appointment.duration : serviceDoc.duration) ?? serviceDoc.duration);
+    if(!Number.isInteger(duration)||duration<5||duration>720)return res.status(400).json({error:'مدة الموعد غير صالحة'});
     const start = jerusalemDateTimeToUtc(date, time);
     const end = new Date(start.getTime() + duration * 60000);
     if (Number.isNaN(start.getTime())) return res.status(400).json({ success: false, error: 'التاريخ أو الساعة غير صالحين' });
@@ -37,8 +38,9 @@ exports.updateAppointment = async (req, res) => {
       }
     }
     const others = status === 'cancelled' ? [] : await Appointment.find({ _id: { $ne: appointment._id }, status: { $ne: 'cancelled' }, date: { $gte: new Date(start - 86400000), $lte: new Date(start.getTime() + 86400000) } });
-    if (others.some((item) => { const s = getAppointmentInstant(item); return start < new Date(s.getTime() + item.duration * 60000) && end > s; })) {
-      return res.status(409).json({ success: false, error: 'الموعد يتعارض مع موعد موجود' });
+    const conflict=others.find((item) => { const s = getAppointmentInstant(item); return start < new Date(s.getTime() + item.duration * 60000) && end > s; });
+    if(conflict){
+      return res.status(409).json({ success: false, error: appointment.customerName+' '+time+' ↔ '+require('../services/agenda').describe(conflict) });
     }
     Object.assign(appointment, { service, duration, price: service===previous.service && appointment.price!=null ? appointment.price : Number(serviceDoc.price) || 0, date: start, time, status, notes: String(req.body.notes || '') });
     const scheduleChanged = previous.date !== date || previous.time !== time || previous.service !== service;
@@ -54,6 +56,7 @@ exports.updateAppointment = async (req, res) => {
     }
     const notifyCustomer = req.body.notifyCustomer !== false;
     await require('../services/club').applyChange(appointment,{redeem:req.body.redeem===true,notifyCustomer});
+    await require('../services/agenda').record(appointment,previous,req.user._id);
     if (previous.status !== 'cancelled' && status === 'cancelled') {
       notifyForReleasedAppointment(appointment).catch((error) => console.error('Waitlist release failed:', error));
     }

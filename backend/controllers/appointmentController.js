@@ -78,6 +78,8 @@ exports.deleteAppointment = async (req, res) => {
   if (!data) return res.status(404).json({ success: false, error: 'لم يتم العثور على الموعد' });
   try { await require('../services/club').applyChange(data,{remove:true}); }
   catch(error){ if(error.club) return res.status(409).json({error:error.message}); throw error; }
+  const agenda=require('../services/agenda');
+  await agenda.record(data,agenda.info(data),req.user._id,true);
   let pushResult = { sent: 0 };
   try {
     pushResult = await pushService.sendToUser(data.customer, {

@@ -7,7 +7,7 @@ const { Ledger } = require('../services/ledger');
 const JWT_SECRET = process.env.JWT_SECRET || 'development-only-change-me';
 
 function sign(user) {
-  return jwt.sign({ id: user._id, role: user.role }, JWT_SECRET);
+  return jwt.sign({ id: user._id, role: user.role, version: user.sessionVersion || 0 }, JWT_SECRET);
 }
 
 const club = require('../services/club');
@@ -54,22 +54,29 @@ exports.register = async (req, res) => {
   }
 };
 
+const access = require('./accountAccess');
 exports.login = async (req, res) => {
-  const username = String(req.body.username || '').trim().toLowerCase();
+  const body=req.body || {};
   let user;
-  if (req.body.phone !== undefined) {
-    const phone = mobile(req.body.phone);
+  if (body.identifier !== undefined) {
+    user=await access.identify(body.identifier);
+  } else if (body.phone !== undefined) {
+    // Older customer apps must never be routed into an owner account.
+    const phone = mobile(body.phone);
     const matches = phone ? await User.find({phone, role:'customer'}).limit(2) : [];
     if (matches.length > 1) return res.status(409).json({error:'هذا الرقم مرتبط بأكثر من حساب. تواصل مع صاحب المحل لتحديث رقم هاتفك.'});
-    if (matches[0]?.active) user = matches[0];
+    user=matches[0];
   } else {
-    user = await User.findOne({ username, role: 'owner', active: true });
+    const username = String(body.username || '').trim().toLowerCase();
+    user=await User.findOne({ username, role:'owner', active:true });
   }
-  if (!user || !(await user.comparePassword(String(req.body.password || '')))) {
+  if (!user?.active || typeof body.password !== 'string' || !(await user.comparePassword(body.password))) {
     return res.status(400).json({ success: false, error: 'بيانات الدخول غير صحيحة' });
   }
   res.json({ success: true, token: sign(user), user: user.toSafeObject() });
 };
+exports.newSession=sign;
+exports.mobile=mobile;
 
 exports.me = (req, res) => res.json({ success: true, user: req.user.toSafeObject() });
 
@@ -156,6 +163,9 @@ exports.updateCustomer = async (req, res) => {
       if (password) {
         if (password.length < 6) return res.status(400).json({ success: false, error: 'يجب أن تحتوي كلمة المرور على 6 أحرف على الأقل' });
         user.password = password;
+        user.sessionVersion = (user.sessionVersion || 0) + 1;
+        user.set('recoveryHash', undefined);
+        user.set('recoveryExpires', undefined);
       }
     }
     if (hasOwnerNotes) {

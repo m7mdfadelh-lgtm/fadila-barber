@@ -50,12 +50,13 @@ exports.createAppointment = async (req, res) => {
       return res.status(409).json({ success: false, error: 'الساعة المختارة تقع ضمن وقت الاستراحة' });
     }
     const nearby = await Appointment.find({ status: { $ne: 'cancelled' }, date: { $gte: new Date(start - 86400000), $lte: new Date(start.getTime() + 86400000) } });
-    const conflict = nearby.some((item) => {
+    const conflict = nearby.find((item) => {
       const otherStart = getAppointmentInstant(item);
       const otherEnd = new Date(otherStart.getTime() + (Number(item.duration) || 30) * 60000);
       return start < otherEnd && end > otherStart;
     });
-    if (conflict) return res.status(409).json({ success: false, error: 'الساعة المختارة غير متاحة' });
+    if (conflict) return res.status(409).json({success:false,error:req.user.role==='owner'?
+      require('../services/agenda').describe({customerName,time,duration})+' ↔ '+require('../services/agenda').describe(conflict):'الساعة المختارة غير متاحة'});
     const status = 'confirmed';
     const appointment = new Appointment({
       customer: customerId || null, customerName, customerPhone,
@@ -65,8 +66,9 @@ exports.createAppointment = async (req, res) => {
       approvalDecision: status === 'confirmed' ? 'approved' : null
     });
     await require('../services/club').reserve(appointment, req.body.rewardIds, serviceDoc);
+    await require('../services/agenda').record(appointment,null,req.user._id);
     res.status(201).json({ success: true, data: appointment, message: 'تم تأكيد الموعد' });
-    if (customerId) {
+    if (customerId && (req.user.role!=='owner'||req.body.notifyCustomer!==false)) {
       pushService.sendToUser(customerId, { title: 'تم تأكيد موعدك', body: `${service}، ${formatJerusalemDate(start)} الساعة ${time}`, url: './index.html', tag: `created-${appointment._id}` });
     }
     if (req.user.role === 'customer') {
