@@ -4,6 +4,15 @@ const { getJerusalemDateString, formatJerusalemDate } = require('../utils/timeZo
 
 async function notifyForReleasedAppointment(appointment) {
   const date = getJerusalemDateString(appointment.date);
+  const now=new Date();
+  if(appointment.date<=now)return;
+  const service=await require('../models/Service').findOne({name:appointment.service});
+  if(!service)return;
+  const slot={id:String(appointment._id),status:'confirmed',customerName:'متاح',time:appointment.time,duration:service.duration};
+  const {jerusalemDateTimeToUtc:at}=require('../utils/timeZone');
+  const rows=await require('../models/Appointment').find({date:{$gte:at(date,'00:00'),$lte:at(date,'23:59')},status:{$ne:'cancelled'}});
+  const settings=await require('../models/BusinessSettings').findOne();
+  try{require('./agenda').checkDay(date,settings,[...rows,slot],new Set([slot.id]))}catch{return}
   const entries = await WaitlistEntry.find({
     date,
     $or: [{ service: appointment.service }, { service: '*' }]
@@ -11,8 +20,8 @@ async function notifyForReleasedAppointment(appointment) {
   for (const entry of entries) {
     try {
       const result = await pushService.sendToUser(entry.customer, {
-        title: 'התפנה תור ביום שביקשת',
-        body: `${formatJerusalemDate(appointment.date)} — התפנתה שעה ${appointment.time}. ادخل لحجز ${appointment.service} بسرعة.`,
+        title: 'توفّر موعد في اليوم اللي طلبته',
+        body: `${formatJerusalemDate(appointment.date)} — الساعة ${appointment.time}. ادخل لحجز ${appointment.service} بسرعة.`,
         url: `./index.html?waitlistService=${encodeURIComponent(appointment.service)}&waitlistDate=${encodeURIComponent(date)}&waitlistTime=${encodeURIComponent(appointment.time)}`,
         tag: `waitlist-${appointment._id}-${entry._id}-${Date.now()}`
       });

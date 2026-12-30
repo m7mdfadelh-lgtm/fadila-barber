@@ -32,7 +32,13 @@ async function configure() {
 exports.getPublicKey = () => configure();
 
 exports.saveSubscription = async (userId, subscription, userAgent) => {
-  if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
+  const native=require('./nativePush');
+  if(native.valid(subscription?.platform,subscription?.endpoint)){
+    if(!native.configured()[subscription.platform])throw Error('لم تكتمل تهيئة إشعارات الهاتف');
+    const {platform,endpoint}=subscription;
+    return PushSubscription.findOneAndUpdate({endpoint},{user:userId,endpoint,platform,userAgent},{upsert:true,new:true,runValidators:true});
+  }
+  if (typeof subscription?.endpoint!=='string'||!/^https:\/\//i.test(subscription.endpoint)|| !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
     throw new Error('اشتراك الإشعارات غير صالح');
   }
   return PushSubscription.findOneAndUpdate(
@@ -43,7 +49,7 @@ exports.saveSubscription = async (userId, subscription, userAgent) => {
 };
 
 exports.removeSubscription = async (userId, endpoint) => {
-  await PushSubscription.deleteOne({ user: userId, endpoint });
+  if(typeof endpoint==='string')await PushSubscription.deleteOne({ user: userId, endpoint });
 };
 
 exports.saveMessagesForUsers = async (userIds, payload) => {
@@ -81,7 +87,8 @@ exports.sendToUsers = async (userIds, payload, { includeRecipients = false } = {
     const recipient = recipients?.get(String(subscription.user));
     if (recipient) recipient.attempted += 1;
     try {
-      await webpush.sendNotification({ endpoint: subscription.endpoint, keys: subscription.keys }, JSON.stringify({
+      if(['ios','android'].includes(subscription.platform))await require('./nativePush').send(subscription,payload);
+      else await webpush.sendNotification({ endpoint: subscription.endpoint, keys: subscription.keys }, JSON.stringify({
         title: payload.title, body: payload.body, tag: payload.tag, url: notificationUrl(payload)
       }), payload.tag.startsWith('rebook-') ? {TTL: 3600} : {});
       sent += 1;
