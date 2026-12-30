@@ -72,6 +72,8 @@ async function recordCampaign({ owner, audience, title, body, customers, result 
   return campaign;
 }
 
+router.get('/native', (req,res)=>res.json(require('../services/nativePush').configured()));
+router.get('/devices',protect,ownerOnly,async(req,res)=>res.set('Cache-Control','no-store').json({ids:await PushSubscription.distinct('user')}));
 router.get('/public-key', protect, async (req, res) => res.json({ publicKey: await pushService.getPublicKey() }));
 router.get('/campaigns', protect, ownerOnly, async (req, res) => {
   const campaigns = await PushCampaign.find({ owner: req.user._id }).sort({ createdAt: -1 }).limit(5).lean();

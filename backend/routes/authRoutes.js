@@ -3,7 +3,16 @@ const auth = require('../controllers/authController');
 const { protect, ownerOnly } = require('../middleware/authMiddleware');
 
 router.post('/register', auth.register);
-router.post('/login', auth.login);
+const access = require('../controllers/accountAccess');
+router.post('/login', access.throttle, auth.login);
+router.post('/recover', access.throttle, access.recover);
+router.post('/me/recovery-code', protect, access.throttle, access.issue);
+router.put('/me/password', protect, access.throttle, access.change);
+router.put('/me/owner-phone', protect, ownerOnly, access.throttle, access.ownerPhone);
+router.post('/me/close-request', protect, access.throttle, access.requestClosure);
+const snapshots=require('../services/snapshots');
+router.get('/me/snapshots',protect,ownerOnly,snapshots.status);
+router.put('/me/snapshots',protect,ownerOnly,snapshots.update);
 router.get('/me', protect, auth.me);
 router.get('/me/balance', protect, require('./customerBalance'));
 router.post('/me/instagram-followed', protect, auth.markInstagramFollowed);

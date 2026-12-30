@@ -132,7 +132,7 @@ browserTest('a booking reminder opens the form on warm delivery, receipt alone d
 browserTest('all entry pages carry the new notification scripts and preserve the login destination',()=>{
   for (const name of ['index.html','admin.html','dashboard.html']){
     const html=source(name);
-    assert.ok(html.includes('pwa.js?v=45'));
+    assert.ok(html.includes('pwa.js?v=46'));
     if(name!=='admin.html')assert.ok(html.includes('notifications.js?v=1'));
   }
   for (const name of ['admin.html','app.js','dashboard.js'])assert.match(source(name),/FadilaNotice\.suffix\(\)/);

@@ -205,7 +205,10 @@ function quote(rewards,price) {
   return rewards.reduce((total,r)=>Math.round(total*(100-r.percent))/100,price);
 }
 async function reserve(appointment,ids,service) {
-  if(!ids?.length) return appointment.save();
+  if(!ids?.length) return mongoose.connection.transaction(async session=>{
+    await require('./agenda').guard(appointment,session);
+    return appointment.save({session});
+  });
   if(!Array.isArray(ids)||ids.length>2||!appointment.customer) fail('اختيار غير صالح');
   const c=await settings();
   await mongoose.connection.transaction(async session=>{
@@ -217,6 +220,7 @@ async function reserve(appointment,ids,service) {
         state(r)!=='selected' || (r.expires && today(appointment.date)>r.expires)) fail('المكافأة غير متاحة لهذه الخدمة أو التاريخ');
       r.booking=appointment._id;
     }
+    await require('./agenda').guard(appointment,session);
     appointment.rewardIds=ids;
     appointment.originalPrice=service.price;
     appointment.price=quote(rewards,service.price);
@@ -228,11 +232,14 @@ async function reserve(appointment,ids,service) {
 }
 async function applyChange(a,{redeem=false,remove=false,notifyCustomer=true,onArrival}={}) {
   // Ordinary arrivals need the same atomicity as visits with rewards.
+  const moving=!!a.isModified && !remove && a.status!=='cancelled' &&
+    (['date','time','duration'].some(field=>a.isModified(field))||(a.status==='confirmed'&&a.isModified('status')));
   const saveVisit=async session=>{
+    if(moving)await require('./agenda').guard(a,session,true);
     await a.save({session});
     if(onArrival)await onArrival(session);
   };
-  const save=()=>onArrival?mongoose.connection.transaction(saveVisit,{maxCommitTimeMS:10000}):a.save();
+  const save=()=>onArrival||moving?mongoose.connection.transaction(saveVisit,{maxCommitTimeMS:10000}):a.save();
   const reserved=a.rewardIds.length>0;
   const completed=a.status==='completed';
   if(a.clubSettled && (remove || !completed || a.isModified('service') || a.isModified('date') || a.isModified('time'))) fail('تم إغلاق الموعد. عدّل الرصيد من نادي العملاء');

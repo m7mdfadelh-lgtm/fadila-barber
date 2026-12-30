@@ -9,7 +9,7 @@ exports.protect = async (req, res, next) => {
     if (!authorization.startsWith('Bearer ')) throw new Error('Missing token');
     const payload = jwt.verify(authorization.slice(7), JWT_SECRET);
     const user = await User.findById(payload.id);
-    if (!user || !user.active) throw new Error('Invalid user');
+    if (!user || !user.active || (payload.version || 0) !== (user.sessionVersion || 0)) throw new Error('Invalid user');
     req.user = user;
     next();
   } catch {
