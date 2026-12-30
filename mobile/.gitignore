@@ -1,0 +1,12 @@
+node_modules/
+android/
+ios/
+www/
+capacitor.config.json
+*.p8
+*.keystore
+*.jks
+*.mobileprovision
+google-services.json
+*.p12
+*.pem
