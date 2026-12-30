@@ -25,6 +25,9 @@ const { createChangeRequest, resolveChangeRequest } = require('../controllers/ap
 const waitlist = require('../controllers/waitlistController');
 
 router.use(protect);
+const agenda = require('../services/agenda');
+router.post('/agenda',ownerOnly,agenda.apply);
+router.get('/agenda/history',ownerOnly,agenda.history);
 router.post("/", createAppointment);
 router.post('/:id/confirm-attendance', confirmAttendance);
 // Older installed dashboards send only the reward choice. Resolve the price
