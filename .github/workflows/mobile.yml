@@ -1,0 +1,68 @@
+name: Fadila mobile checks
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/mobile.yml', 'frontend/**']
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: android
+            runner: ubuntu-latest
+          - target: ios
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        if: matrix.target == 'android'
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Select Xcode 26
+        if: matrix.target == 'ios'
+        run: |
+          SDK=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          if [ -n "$SDK" ]; then echo "DEVELOPER_DIR=$SDK/Contents/Developer" >> "$GITHUB_ENV"; fi
+      - run: npm install --no-audit --no-fund
+      - run: npm run prepare:app -- ${{ matrix.target }}
+      - name: Android test build
+        if: matrix.target == 'android'
+        run: cd android && bash gradlew assembleDebug --no-daemon
+      - name: iOS simulator build
+        if: matrix.target == 'ios'
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath output CODE_SIGNING_ALLOWED=NO build
+          cd output/Build/Products/Debug-iphonesimulator
+          ditto -c -k --keepParent App.app ../../../../Fadila-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fadila-${{ matrix.target }}-test-${{ github.run_attempt }}
+          path: |
+            mobile/android/app/build/outputs/apk/debug/*.apk
+            mobile/Fadila-simulator.zip
+            mobile/package-lock.json
+          retention-days: 7
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: cd backend && npm ci && npm test
