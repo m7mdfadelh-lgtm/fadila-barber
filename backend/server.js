@@ -19,7 +19,7 @@ const feedbackRoutes = require('./routes/feedbackRoutes');
 const authController = require('./controllers/authController');
 const cronService = require('./services/cronService');
 const BusinessSettings = require('./models/BusinessSettings');
-const Appointment = require('./models/Appointment');
+const snapshots = require('./services/snapshots');
 
 const app = express();
 
@@ -30,6 +30,7 @@ const allowedOrigins = [
   process.env.FRONTEND_URL,
   'https://fadila-barber.netlify.app',
   'https://m7mdfadelh-lgtm.github.io',
+  'capacitor://localhost',
   'http://localhost:5500',
   'http://localhost:8080',
   'http://localhost:8088',
@@ -106,6 +107,7 @@ app.get('/api/health', (req, res) => {
     success: true,
     message: 'واجهة Fadila Barber تعمل',
     timestamp: new Date().toISOString(),
+    release: 'unified-1',
     businessTime: new Date().toLocaleString('ar', {
       timeZone: 'Asia/Jerusalem'
     }),
@@ -170,15 +172,6 @@ async function ensureSettings() {
   }
 }
 
-async function approveExistingPendingAppointments() {
-  const decidedAt = new Date();
-  const result = await Appointment.updateMany(
-    { status: 'pending' },
-    { $set: { status: 'confirmed', approvalDecision: 'approved', approvalDecisionAt: decidedAt } }
-  );
-  console.log(`✅ Silently approved ${result.modifiedCount} existing pending appointment(s)`);
-}
-
 /* ========================
    INITIALIZATION & START SERVER
 ======================== */
@@ -189,10 +182,11 @@ app.listen(PORT, () => {
   console.log(`🕒 Business timezone: ${process.env.TZ}`);
   connectDB()
     .then(async () => {
-      await approveExistingPendingAppointments();
+      // Deployments must never change existing appointment decisions.
       await ensureSettings();
       await authController.createOwner();
       cronService.start();
+      snapshots.start();
       console.log('✅ Background initialization completed successfully');
     })
     .catch((err) => {
