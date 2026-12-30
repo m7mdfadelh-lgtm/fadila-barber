@@ -68,7 +68,9 @@ exports.resolveChangeRequest = async (req, res) => {
       const time = appointment.changeRequest.requestedTime;
       const start = jerusalemDateTimeToUtc(date, time);
       if (Number.isNaN(start.getTime()) || start <= new Date()) return res.status(409).json({ success: false, requiresManualEdit: true, error: 'التاريخ أو الساعة المطلوبة لم تعد صالحة. يجب تعديل الموعد يدوياً' });
-      const duration = Number(serviceDoc.duration) || 30;
+      const sameService = appointment.service === serviceDoc.name;
+      const duration = (sameService && Number(appointment.duration)) || Number(serviceDoc.duration) || 30;
+      const price = sameService && appointment.price != null ? appointment.price : Number(serviceDoc.price) || 0;
       const end = new Date(start.getTime() + duration * 60000);
       const settings = await BusinessSettings.findOne();
       const hours = getScheduleForDate(settings, date);
@@ -79,8 +81,8 @@ exports.resolveChangeRequest = async (req, res) => {
       if ((hours.breaks || []).some((item) => start < jerusalemDateTimeToUtc(date, item.end) && end > jerusalemDateTimeToUtc(date, item.start))) return res.status(409).json({ success: false, requiresManualEdit: true, error: 'الوقت المطلوب يقع ضمن وقت الاستراحة. يجب تعديل الموعد يدوياً' });
       const nearby = await Appointment.find({ _id: { $ne: appointment._id }, status: { $ne: 'cancelled' }, date: { $gte: new Date(start - 86400000), $lte: new Date(start.getTime() + 86400000) } });
       const conflict = nearby.find((item) => { const otherStart = getAppointmentInstant(item); return start < new Date(otherStart.getTime() + item.duration * 60000) && end > otherStart; });
-      if (conflict) return res.status(409).json({ success: false, requiresManualEdit: true, error: appointment.customerName+' '+time+' ↔ '+require('../services/agenda').describe(conflict) });
-      Object.assign(appointment, { service: serviceDoc.name, duration, price: Number(serviceDoc.price) || 0, date: start, time, notes: requestText || appointment.notes, clientReminderSent: false, client15MinuteReminderSent: false, clientDayReminderSent: false, customerConfirmedAt: null, customerArrivedAt: null, ownerHourReminderSent: false, ownerReminderSent: false });
+      if (conflict) return res.status(409).json({ success: false, requiresManualEdit: true, error: require('../services/agenda').describe({customerName:appointment.customerName,time,duration})+' ↔ '+require('../services/agenda').describe(conflict) });
+      Object.assign(appointment, { service: serviceDoc.name, duration, price, date: start, time, notes: requestText || appointment.notes, clientReminderSent: false, client15MinuteReminderSent: false, clientDayReminderSent: false, customerConfirmedAt: null, customerArrivedAt: null, ownerHourReminderSent: false, ownerReminderSent: false });
       }
     }
     appointment.changeRequest.status = decision;
