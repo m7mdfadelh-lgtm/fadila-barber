@@ -4,6 +4,9 @@ const bcrypt = require('bcryptjs');
 const userSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true, trim: true, lowercase: true },
   password: { type: String, required: true, minlength: 6 },
+  sessionVersion: {type:Number, default:0},
+  recoveryHash: {type:String, select:false},
+  recoveryExpires: {type:Date, select:false},
   role: { type: String, enum: ['owner', 'customer'], required: true, index: true },
   name: { type: String, required: true, trim: true },
   phone: { type: String, required: true, match: /^05\d{8}$/ },
