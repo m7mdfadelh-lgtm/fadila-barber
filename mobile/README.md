@@ -4,7 +4,7 @@ The web version remains in frontend. Both native targets bundle it locally and s
 
 ## Reproduce the build
 
-Use Node 24. In mobile run `npm install` once. Keep the generated package-lock.json for reproducible builds. Run `npm run prepare:app -- android` or, on macOS with Xcode 26 and Swift Package Manager, `npm run prepare:app -- ios`. Re-run after changing the frontend. Android requires JDK 21 and the Android SDK. Run `npx cap open android` or `npx cap open ios`. GitHub Actions also creates a debug APK and an unsigned simulator build for testing. Neither job publishes to stores. Generated OS projects are local. Preserve any manual signing or capability changes before regenerating.
+Use Node 24. In mobile run `npm ci` to install the locked dependencies. Run `npm run prepare:app -- android` or, on macOS with Xcode 26 and Swift Package Manager, `npm run prepare:app -- ios`. Re-run after changing the frontend. Android requires JDK 21 and the Android SDK. Run `npx cap open android` or `npx cap open ios`. GitHub Actions also creates a debug APK and an unsigned simulator build for testing. Neither job publishes to stores. Generated OS projects are local. Preserve any manual signing or capability changes before regenerating.
 
 ## Before distributing a signed build
 
