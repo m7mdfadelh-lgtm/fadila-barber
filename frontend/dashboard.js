@@ -204,11 +204,11 @@ function renderNotificationCampaigns(campaigns){const container=$('notificationC
 async function loadNotificationCampaignReports(){const container=$('notificationCampaignReports');container.innerHTML='<p class="muted">جارٍ تحميل التقارير...</p>';try{const data=await api('/push/campaigns');renderNotificationCampaigns(data.data||[])}catch(error){container.innerHTML=`<p class="message error">${safe(error.message||'تعذر تحميل تقارير الإرسال')}</p>`}}
 async function sendCustomerNotification(){try{const selected=$('notificationCustomer').value,title=$('notificationTitle').value.trim(),body=$('notificationBody').value.trim(),sendToAll=selected==='__all__';if(!selected||!title||!body)throw new Error('يرجى اختيار المستلم وكتابة العنوان والرسالة');if(sendToAll&&!confirm('هل تريد إرسال الرسالة لجميع حسابات الزبائن، النشطة وغير النشطة؟'))return;$('sendCustomerNotification').disabled=true;const data=await api('/push/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customerId:sendToAll?null:selected,sendToAll,title,body})});if(sendToAll){const details=`✅ تم حفظ الرسالة لدى ${data.customerCount} حساباً. وصلت إشعارات فورية إلى ${data.sent} جهازاً لدى ${data.subscribedCustomerCount} عملاء.${data.noSubscriptionCount?` لا يوجد اشتراك إشعارات لدى ${data.noSubscriptionCount} عملاء.`:''}${data.failed?` فشل الإرسال إلى ${data.failed} أجهزة.`:''}`;msg('sendNotificationMessage',details,'success')}else if(data.sent>0){msg('sendNotificationMessage',`✅ تم حفظ الرسالة وإرسال الإشعار إلى ${data.sent} جهازاً`,'success')}else{msg('sendNotificationMessage','تم حفظ الرسالة في محادثة الزبون، لكن لا يوجد جهاز مسجل لإشعارات فورية','success')}$('notificationTitle').value='';$('notificationBody').value='';await loadNotificationCampaignReports()}catch(e){msg('sendNotificationMessage',e.message,'error')}finally{$('sendCustomerNotification').disabled=false}}
 function messageAppointmentId(item){if(item.appointment)return String(item.appointment);const match=String(item.tag||'').match(/^(?:change-request-|new-|owner-reminder-|owner-hour-reminder-)([a-f\d]{24})(?:-|$)/i);return match?.[1]||''}
-function isCurrentChangeRequestMessage(item,allMessages){const id=messageAppointmentId(item),appointment=appointments.find(a=>a._id===id);if(!id||appointment?.changeRequest?.status!=='pending')return false;const currentTag=appointment.changeRequest.notificationTag;if(currentTag)return item.tag===currentTag;const newest=allMessages.find(message=>messageAppointmentId(message)===id);return newest?._id===item._id}
-function isPendingBookingMessage(item){const id=messageAppointmentId(item),appointment=appointments.find(a=>a._id===id);return /^new-[a-f\d]{24}$/i.test(String(item.tag||''))&&appointment?.status==='pending'}
+function isCurrentChangeRequestMessage(item,appointment,isNewest){if(appointment?.changeRequest?.status!=='pending')return false;const currentTag=appointment.changeRequest.notificationTag;if(currentTag)return item.tag===currentTag;return isNewest}
+function isPendingBookingMessage(item,appointment){return /^new-[a-f\d]{24}$/i.test(String(item.tag||''))&&appointment?.status==='pending'}
 async function approvePendingAppointment(id){const appointment=appointments.find(item=>item._id===id);if(!appointment||!confirm(`تأكيد موعد ${appointment.customerName}؟`))return;try{const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date(appointment.date));await api('/appointments/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({service:appointment.service,date,time:appointment.time,status:'confirmed',notes:appointment.notes||''})});await loadAppointments();await loadOwnerMessages()}catch(e){alert(e.message);openPartialChangeEdit(id)}}
-function appointmentWhatsAppButton(id){const appointment=appointments.find(item=>item._id===id);if(!appointment?.customerPhone)return'';const phone=String(appointment.customerPhone).replace(/\D/g,'').replace(/^0/,'972');const date=new Date(appointment.date).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'});const reminder=`مرحباً ${appointment.customerName} 👋\nنذكّرك بموعدك في Fadila Barber 💈\nالخدمة: ${appointment.service}\nالتاريخ: ${date}\nالساعة: ${appointment.time}\nننتظرك بكل سرور 😊`;return`<a class="message-whatsapp-button" href="https://wa.me/${phone}?text=${encodeURIComponent(reminder)}" target="_blank" rel="noopener noreferrer">إرسال تذكير عبر واتساب</a>`}
-function ownerMessageActions(item,allMessages){const id=messageAppointmentId(item),isChangeRequest=isCurrentChangeRequestMessage(item,allMessages),isPendingBooking=isPendingBookingMessage(item);let actionButtons='';if(item.conversationId)actionButtons+=`<button type="button" class="secondary" data-open-conversation="${safe(item.conversationId)}">فتح المحادثة والرد</button>`;if(isChangeRequest)actionButtons+=`<button type="button" onclick="resolveChangeRequest('${id}','approved')">موافقة وتحديث</button><button type="button" class="secondary" onclick="openMessageAppointmentEditor('${id}','${item._id}')">تعديل الموعد</button>`;else if(isPendingBooking)actionButtons+=`<button type="button" onclick="approvePendingAppointment('${id}')">موافقة على الموعد</button><button type="button" class="secondary" onclick="openMessageAppointmentEditor('${id}','${item._id}')">تعديل الموعد</button>`;return`<div class="message-actions">${actionButtons}${appointmentWhatsAppButton(id)}<button type="button" class="danger message-delete-button" onclick="deleteOwnerMessage('${item._id}')">حذف الرسالة</button></div>${isChangeRequest||isPendingBooking?`<div id="message-appointment-editor-${item._id}" class="message-appointment-editor hidden"></div>`:''}`}
+function appointmentWhatsAppButton(appointment){if(!appointment?.customerPhone)return'';const phone=String(appointment.customerPhone).replace(/\D/g,'').replace(/^0/,'972');const date=new Date(appointment.date).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'});const reminder=`مرحباً ${appointment.customerName} 👋\nنذكّرك بموعدك في Fadila Barber 💈\nالخدمة: ${appointment.service}\nالتاريخ: ${date}\nالساعة: ${appointment.time}\nننتظرك بكل سرور 😊`;return`<a class="message-whatsapp-button" href="https://wa.me/${phone}?text=${encodeURIComponent(reminder)}" target="_blank" rel="noopener noreferrer">إرسال تذكير عبر واتساب</a>`}
+function ownerMessageActions(item,appointment,isNewest){const id=messageAppointmentId(item),isChangeRequest=isCurrentChangeRequestMessage(item,appointment,isNewest),isPendingBooking=isPendingBookingMessage(item,appointment);let actionButtons='';if(item.conversationId)actionButtons+=`<button type="button" class="secondary" data-open-conversation="${safe(item.conversationId)}">فتح المحادثة والرد</button>`;if(isChangeRequest)actionButtons+=`<button type="button" onclick="resolveChangeRequest('${id}','approved')">موافقة وتحديث</button><button type="button" class="secondary" onclick="openMessageAppointmentEditor('${id}','${item._id}')">تعديل الموعد</button>`;else if(isPendingBooking)actionButtons+=`<button type="button" onclick="approvePendingAppointment('${id}')">موافقة على الموعد</button><button type="button" class="secondary" onclick="openMessageAppointmentEditor('${id}','${item._id}')">تعديل الموعد</button>`;return`<div class="message-actions">${actionButtons}${appointmentWhatsAppButton(appointment)}<button type="button" class="danger message-delete-button" onclick="deleteOwnerMessage('${item._id}')">حذف الرسالة</button></div>${isChangeRequest||isPendingBooking?`<div id="message-appointment-editor-${item._id}" class="message-appointment-editor hidden"></div>`:''}`}
 async function deleteOwnerMessage(id){if(!confirm('هل تريد حذف هذه الرسالة؟'))return;try{await api('/messages/'+id,{method:'DELETE'});await loadOwnerMessages()}catch(e){alert(e.message)}}
 async function deleteTreatedMessages(){if(!confirm('هل تريد حذف جميع رسائل طلبات التعديل التي تمت معالجتها؟'))return;try{const result=await api('/messages/treated/all',{method:'DELETE'});await loadOwnerMessages();if(!result.deleted)alert('لا توجد رسائل معالجة للحذف')}catch(e){alert(e.message)}}
 async function loadFeedback(){
@@ -246,7 +246,84 @@ async function sendOwnerConversationReply(){
  try{await api(`/messages/conversations/${encodeURIComponent(activeOwnerConversationId)}/replies`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({body})});$('ownerConversationReply').value='';msg('ownerConversationStatus','تم إرسال الرد إلى العميل','success');await loadOwnerConversation()}
  catch(error){msg('ownerConversationStatus',error.message,'error')}finally{button.disabled=false}
 }
-async function loadOwnerMessages(){try{const d=await api('/messages');ownerMessages=d.data;renderOwnerOverview();$('ownerMessagesBadge').textContent=d.unreadCount>99?'99+':String(d.unreadCount);$('ownerMessagesBadge').classList.toggle('hidden',!d.unreadCount);$('ownerMessagesButton').setAttribute('aria-label',`الرسائل، ${d.unreadCount} غير مقروءة`);$('messageBulkBar').classList.toggle('hidden',!d.data.length);$('selectAllMessages').checked=false;$('ownerMessagesList').innerHTML=d.data.length?d.data.map(item=>`<article data-notice="${safe(item._id)}" class="message-item ${item.readAt?'':'unread'}"><label class="message-select"><input class="message-checkbox" type="checkbox" value="${item._id}" onchange="updateMessageSelection()"><span class="sr-only">اختيار الرسالة</span></label><div><h3>${safe(item.title)}</h3><time>${new Date(item.createdAt).toLocaleString('ar',{timeZone:'Asia/Jerusalem'})}</time></div><p>${safe(item.body)}</p>${ownerMessageActions(item,d.data)}</article>`).join(''):'<p class="muted empty-messages">لا توجد رسائل بعد</p>';updateMessageSelection()}catch(e){console.error('Owner messages load failed:',e)}}
+// Keep the current user's inbox in memory. Opening the panel never waits for I/O.
+let ownerInboxVerified=false, ownerInboxLoaded=false, inboxSession=0;
+let inboxRequest=null, inboxReadRequest=null, ownerDataReady=false;
+const inboxTimeout=()=>window.AbortSignal?.timeout?.(15000);
+const inboxDateFormat=new Intl.DateTimeFormat('ar',{timeZone:'Asia/Jerusalem',dateStyle:'short',timeStyle:'medium'});
+
+function ownerInboxStatus(text='',retry=false){
+ $('ownerInboxStatus').textContent=text;
+ $('retryOwnerInbox').classList.toggle('hidden',!retry);
+ $('ownerInboxNotice').classList.toggle('hidden',!text);
+}
+function updateOwnerUnread(count){
+ $('overviewUnreadCount').textContent=String(count);
+ $('ownerMessagesBadge').textContent=count>99?'99+':String(count);
+ $('ownerMessagesBadge').classList.toggle('hidden',!count);
+ $('ownerInbox').classList.toggle('dot',!!count);
+ $('ownerMessagesButton').setAttribute('aria-label','الرسائل، '+count+' غير مقروءة');
+}
+function renderOwnerMessages(){
+ const list=$('ownerMessagesList');
+ const selected=new Set(selectedMessageIds());
+ const appointmentsById=new Map(appointments.map(a=>[String(a._id),a]));
+ const previousRows=new Map([...list.querySelectorAll('[data-notice]')].map(row=>[row.dataset.notice,row]));
+ const newest=new Set();
+ $('messageBulkBar').classList.toggle('hidden',!ownerMessages.length);
+ if(!ownerMessages.length)list.innerHTML='<p class="muted empty-messages">لا توجد رسائل بعد</p>';
+ else list.querySelector('.empty-messages')?.remove();
+ // Reuse unchanged rows so a background refresh does not clear an in-progress edit.
+ let cursor=list.firstElementChild;
+ for(const item of ownerMessages){
+  const id=messageAppointmentId(item);
+  const actions=ownerMessageActions(item,appointmentsById.get(id),!newest.has(id));
+  if(id)newest.add(id);
+  const key=JSON.stringify([item.title,item.body,item.createdAt,actions]);
+  let row=previousRows.get(item._id);
+  if(!row){
+   row=document.createElement('article');
+   row.className='message-item';
+   row.dataset.notice=item._id;
+  }
+  if(row.inboxKey!==key){
+   const editor=row.querySelector('.message-appointment-editor:not(.hidden)');
+   row.innerHTML=`<label class="message-select"><input class="message-checkbox" type="checkbox" value="${safe(item._id)}" onchange="updateMessageSelection()"><span class="sr-only">اختيار الرسالة</span></label><div><h3>${safe(item.title)}</h3><time>${inboxDateFormat.format(new Date(item.createdAt))}</time></div><p>${safe(item.body)}</p>${actions}`;
+   if(editor)row.querySelector('.message-appointment-editor')?.replaceWith(editor);
+   row.querySelector('.message-checkbox').checked=selected.has(item._id);
+   row.inboxKey=key;
+  }
+  row.classList.toggle('unread',!item.readAt);
+  if(row!==cursor)list.insertBefore(row,cursor);
+  cursor=row.nextElementSibling;
+  previousRows.delete(item._id);
+ }
+ for(const row of previousRows.values())row.remove();
+ updateMessageSelection();
+}
+function loadOwnerMessages({reuse=false}={}){
+ if(reuse&&inboxRequest)return inboxRequest;
+ ownerInboxStatus(ownerInboxLoaded?'جارٍ تحديث الرسائل…':'جارٍ تحميل الرسائل…');
+ const request=api('/messages',{cache:'no-store',signal:inboxTimeout()})
+ .then(data=>{
+  if(inboxRequest!==request)return false;
+  if(!Array.isArray(data.data))throw new Error('Invalid inbox response');
+  ownerMessages=data.data;
+  renderOwnerMessages();
+  updateOwnerUnread(data.unreadCount??ownerMessages.filter(m=>!m.readAt).length);
+  ownerInboxLoaded=true;
+  ownerInboxStatus();
+  return true;
+ }).catch(error=>{
+  if(inboxRequest===request){
+   ownerInboxStatus(ownerInboxLoaded?'تعذّر التحديث. ما زالت الرسائل السابقة معروضة.':'تعذّر تحميل الرسائل.',true);
+   console.error('Owner messages load failed:',error);
+  }
+  return false;
+ }).finally(()=>{if(inboxRequest===request)inboxRequest=null});
+ inboxRequest=request;
+ return request;
+}
 function selectedMessageIds(){return[...document.querySelectorAll('.message-checkbox:checked')].map(input=>input.value)}
 function updateMessageSelection(){const selected=selectedMessageIds(),total=document.querySelectorAll('.message-checkbox').length;$('selectedMessagesCount').textContent=`${selected.length} محددة`;$('deleteSelectedMessages').disabled=!selected.length;$('selectAllMessages').checked=total>0&&selected.length===total;$('selectAllMessages').indeterminate=selected.length>0&&selected.length<total}
 function toggleAllMessages(){document.querySelectorAll('.message-checkbox').forEach(input=>input.checked=$('selectAllMessages').checked);updateMessageSelection()}
@@ -271,8 +348,59 @@ async function refreshOwnerData(){
   window.setTimeout(()=>{if(label)label.textContent=originalLabel},1600);
  }
 }
-async function openOwnerMessages(){closeOwnerNavigation();await refreshOwnerMessages();$('ownerMessagesPanel').classList.remove('hidden');document.body.classList.add('messages-open');try{await api('/messages/read-all',{method:'PUT'});$('ownerMessagesBadge').classList.add('hidden');$('ownerInbox').classList.remove('dot');$('ownerMessagesList').querySelectorAll('.unread').forEach(item=>item.classList.remove('unread'))}catch(e){console.error(e)}}
-function closeOwnerMessages(){$('ownerMessagesPanel').classList.add('hidden');document.body.classList.remove('messages-open')}
+function setupOwnerInbox(){
+ $('ownerMessagesButton').onclick=openOwnerMessages;
+ $('closeOwnerConversation').onclick=closeOwnerConversation;
+ $('sendOwnerConversationReply').onclick=sendOwnerConversationReply;
+ $('ownerConversationPanel').addEventListener('click',event=>{if(event.target===$('ownerConversationPanel'))closeOwnerConversation()});
+ $('closeOwnerMessages').onclick=closeOwnerMessages;
+ $('ownerMessagesPanel').addEventListener('click',event=>{if(event.target===$('ownerMessagesPanel'))closeOwnerMessages()});
+ $('selectAllMessages').onchange=toggleAllMessages;
+ $('deleteSelectedMessages').onclick=deleteSelectedMessages;
+ $('retryOwnerInbox').onclick=()=>ownerInboxVerified?syncOpenOwnerInbox():location.reload();
+}
+async function syncOpenOwnerInbox(){
+ const session=++inboxSession;
+ if(!ownerInboxVerified){ownerInboxStatus('جارٍ التحقق من الحساب…');return}
+ const previous=new Set(ownerMessages.map(m=>m._id));
+ const loaded=await loadOwnerMessages({reuse:true});
+ if(!loaded||session!==inboxSession||$('ownerMessagesPanel').classList.contains('hidden'))return;
+ // Only new booking notices or outstanding requests can require fresher appointment actions.
+ const pending=new Set(appointments.filter(a=>a.status==='pending'||a.changeRequest?.status==='pending').map(a=>a._id));
+ if(ownerDataReady&&ownerMessages.some(m=>{
+  const id=messageAppointmentId(m);
+  return id&&(!previous.has(m._id)||pending.has(id));
+ })){
+  loadAppointments().then(renderOwnerMessages).catch(()=>{
+   if(session===inboxSession)ownerInboxStatus('تعذّر تحديث تفاصيل المواعيد.',true);
+  });
+ }
+ const unread=new Set(ownerMessages.filter(m=>!m.readAt).map(m=>m._id));
+ if(!unread.size)return;
+ try{
+  if(!inboxReadRequest)inboxReadRequest=api('/messages/read-all',{method:'PUT',signal:inboxTimeout()})
+    .finally(()=>{inboxReadRequest=null});
+  await inboxReadRequest;
+  const readAt=new Date().toISOString();
+  for(const item of ownerMessages)if(unread.has(item._id)&&!item.readAt)item.readAt=readAt;
+  for(const row of $('ownerMessagesList').querySelectorAll('.unread')){
+   if(unread.has(row.dataset.notice))row.classList.remove('unread');
+  }
+  updateOwnerUnread(ownerMessages.filter(m=>!m.readAt).length);
+ }catch(error){if(session===inboxSession)ownerInboxStatus('تعذّر تسجيل قراءة الرسائل.',true)}
+}
+function openOwnerMessages(){
+ closeOwnerNavigation();
+ $('ownerMessagesPanel').classList.remove('hidden');
+ document.body.classList.add('messages-open');
+ $('closeOwnerMessages').focus({preventScroll:true});
+ return syncOpenOwnerInbox();
+}
+function closeOwnerMessages(){
+ ++inboxSession;
+ $('ownerMessagesPanel').classList.add('hidden');
+ document.body.classList.remove('messages-open');
+}
 function showOwnerApp(){const welcome=$('ownerWelcomeView');welcome.classList.add('welcome-leaving');setTimeout(()=>{welcome.classList.add('hidden');$('ownerAppContent').classList.remove('hidden')},360)}
 function setupCollapsibleSections(){document.querySelectorAll('.collapsible-card').forEach(card=>{const key=`owner-section-${card.dataset.section}`,button=card.querySelector('.collapse-button');const setCollapsed=collapsed=>{card.classList.toggle('is-collapsed',collapsed);button.textContent=collapsed?'+':'−';button.setAttribute('aria-expanded',String(!collapsed));button.setAttribute('aria-label',`${collapsed?'فتح':'طي'} ${card.querySelector('h2').textContent}`)};setCollapsed(localStorage.getItem(key)==='collapsed');button.addEventListener('click',()=>{const collapsed=!card.classList.contains('is-collapsed');setCollapsed(collapsed);localStorage.setItem(key,collapsed?'collapsed':'open')})})}
 
@@ -472,4 +600,17 @@ async function updateCustomerDetails(id){
 document.addEventListener('input',event=>{if(event.target.id==='notificationCustomerSearch'||event.target.id==='manualCustomerSearch')renderCustomerSelectors();if(event.target.id==='manageCustomerSearch'){msg('manageCustomerMessage','');renderCustomersManagement()}});
 document.addEventListener('change',event=>{if(event.target.id==='manageCustomerSelect'){msg('manageCustomerMessage','');renderCustomersManagement()}});
 document.addEventListener('click',event=>{const open=event.target.closest('[data-open-conversation]'),removeWaitlist=event.target.closest('[data-waitlist-remove]');if(open)openOwnerConversation(open.dataset.openConversation);if(removeWaitlist)removeWaitlistEntry(removeWaitlist.dataset.waitlistRemove);});
-document.addEventListener('DOMContentLoaded',async()=>{if(!token)return;Agenda.setup();setupCustomerFollowupPanel();setupCollapsibleSections();setupOwnerNavigation();renderOwnerOverview();setupOwnerGallery();$('ownerEnterButton').onclick=showOwnerApp;if(window.FadilaNotice.suffix()||sessionStorage.getItem('skipDashboardIntro')==='1'){sessionStorage.removeItem('skipDashboardIntro');$('ownerWelcomeView').classList.add('hidden');$('ownerAppContent').classList.remove('hidden')}$('revenueMonthPicker').value=getTodayInJerusalem().slice(0,7);$('revenueMonthPicker').addEventListener('change',renderBusinessSummary);$('filterDate').value=getTodayInJerusalem();$('overrideStartDate').min=getTodayInJerusalem();$('overrideEndDate').min=getTodayInJerusalem();$('overrideStartDate').onchange=()=>{$('overrideEndDate').min=$('overrideStartDate').value||getTodayInJerusalem();if($('overrideEndDate').value&&$('overrideEndDate').value<$('overrideStartDate').value)$('overrideEndDate').value=$('overrideStartDate').value};updateAppointmentFilterControls();try{const me=await api('/auth/me');if(me.user.role!=='owner')return location.href='index.html'+window.FadilaNotice.suffix();await Promise.allSettled([loadCustomers(),loadServices(),loadHours(),loadFeedback(),Debts.load()]);await loadAppointments().catch(console.error);const tapped=await window.FadilaNotice.ready(window.NotificationInbox.open,token);if(!tapped)await loadOwnerMessages();await window.FadilaAccess.ready(me.user,tapped)}catch(e){console.error(e)}$('refreshWaitlist').onclick=loadWaitlist;$('logout').onclick=openLogoutConfirmation;$('cancelLogoutButton').onclick=closeLogoutConfirmation;$('confirmLogoutButton').onclick=performOwnerLogout;$('logoutConfirmDialog').addEventListener('click',event=>{if(event.target===$('logoutConfirmDialog'))closeLogoutConfirmation()});$('ownerMessagesButton').onclick=openOwnerMessages;$('closeOwnerConversation').onclick=closeOwnerConversation;$('sendOwnerConversationReply').onclick=sendOwnerConversationReply;$('ownerConversationPanel').addEventListener('click',event=>{if(event.target===$('ownerConversationPanel'))closeOwnerConversation()});$('closeOwnerMessages').onclick=closeOwnerMessages;$('ownerMessagesPanel').addEventListener('click',event=>{if(event.target===$('ownerMessagesPanel'))closeOwnerMessages()});navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='fadila-message'){refreshOwnerMessages();if(activeOwnerConversationId&&!$('ownerConversationPanel').classList.contains('hidden'))loadOwnerConversation()}});$('createCustomer').onclick=createCustomer;$('addService').onclick=addService;$('cancelServiceEdit').onclick=cancelServiceEdit;$('manualCustomer').onchange=updateManualCustomerFields;$('manualService').onchange=loadSlots;$('manualDate').onchange=loadSlots;$('createAppointment').onclick=createAppointment;$('filterDate').onchange=()=>{updateAppointmentFilterControls();renderAppointments();decorateAllAppointmentDates()};$('showAllAppointments').onclick=toggleAllAppointments;$('timelineEditorButton').onclick=openTimeline;$('closeTimeline').onclick=closeTimeline;$('applyTimelineChanges').onclick=applyTimelineChanges;$('timelineModal').addEventListener('click',event=>{if(event.target===$('timelineModal'))closeTimeline()});$('saveHours').onclick=saveHours;$('newDateOverride').onclick=startNewDateOverride;$('saveDateOverride').onclick=saveDateOverride;$('removeDateOverride').onclick=removeDateOverride;$('selectAllMessages').onchange=toggleAllMessages;$('deleteSelectedMessages').onclick=deleteSelectedMessages;$('sendCustomerNotification').onclick=sendCustomerNotification;$('refreshNotificationCampaigns').onclick=loadNotificationCampaignReports});
+document.addEventListener('DOMContentLoaded',async()=>{if(!token)return;Agenda.setup();setupCustomerFollowupPanel();setupCollapsibleSections();setupOwnerNavigation();setupOwnerInbox();renderOwnerOverview();setupOwnerGallery();$('ownerEnterButton').onclick=showOwnerApp;if(window.FadilaNotice.suffix()||sessionStorage.getItem('skipDashboardIntro')==='1'){sessionStorage.removeItem('skipDashboardIntro');$('ownerWelcomeView').classList.add('hidden');$('ownerAppContent').classList.remove('hidden')}$('revenueMonthPicker').value=getTodayInJerusalem().slice(0,7);$('revenueMonthPicker').addEventListener('change',renderBusinessSummary);$('filterDate').value=getTodayInJerusalem();$('overrideStartDate').min=getTodayInJerusalem();$('overrideEndDate').min=getTodayInJerusalem();$('overrideStartDate').onchange=()=>{$('overrideEndDate').min=$('overrideStartDate').value||getTodayInJerusalem();if($('overrideEndDate').value&&$('overrideEndDate').value<$('overrideStartDate').value)$('overrideEndDate').value=$('overrideStartDate').value};updateAppointmentFilterControls();try{const me=await api('/auth/me');if(me.user.role!=='owner')return location.href='index.html'+window.FadilaNotice.suffix();
+ ownerInboxVerified=true;
+ if(!$('ownerMessagesPanel').classList.contains('hidden'))syncOpenOwnerInbox();
+ await Promise.allSettled([loadCustomers(),loadServices(),loadHours(),loadFeedback(),Debts.load()]);await loadAppointments().catch(console.error);
+ ownerDataReady=true;
+ if(ownerInboxLoaded)renderOwnerMessages();
+ const tapped=await window.FadilaNotice.ready(window.NotificationInbox.open,token);
+ if(!tapped&&!ownerInboxLoaded)await loadOwnerMessages({reuse:true});
+ await window.FadilaAccess.ready(me.user,tapped)
+ }catch(e){
+  if(!ownerInboxVerified)ownerInboxStatus('تعذّر التحقق من الحساب.',true);
+  console.error(e)
+ }
+ $('refreshWaitlist').onclick=loadWaitlist;$('logout').onclick=openLogoutConfirmation;$('cancelLogoutButton').onclick=closeLogoutConfirmation;$('confirmLogoutButton').onclick=performOwnerLogout;$('logoutConfirmDialog').addEventListener('click',event=>{if(event.target===$('logoutConfirmDialog'))closeLogoutConfirmation()});navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='fadila-message'){refreshOwnerMessages();if(activeOwnerConversationId&&!$('ownerConversationPanel').classList.contains('hidden'))loadOwnerConversation()}});$('createCustomer').onclick=createCustomer;$('addService').onclick=addService;$('cancelServiceEdit').onclick=cancelServiceEdit;$('manualCustomer').onchange=updateManualCustomerFields;$('manualService').onchange=loadSlots;$('manualDate').onchange=loadSlots;$('createAppointment').onclick=createAppointment;$('filterDate').onchange=()=>{updateAppointmentFilterControls();renderAppointments();decorateAllAppointmentDates()};$('showAllAppointments').onclick=toggleAllAppointments;$('timelineEditorButton').onclick=openTimeline;$('closeTimeline').onclick=closeTimeline;$('applyTimelineChanges').onclick=applyTimelineChanges;$('timelineModal').addEventListener('click',event=>{if(event.target===$('timelineModal'))closeTimeline()});$('saveHours').onclick=saveHours;$('newDateOverride').onclick=startNewDateOverride;$('saveDateOverride').onclick=saveDateOverride;$('removeDateOverride').onclick=removeDateOverride;$('sendCustomerNotification').onclick=sendCustomerNotification;$('refreshNotificationCampaigns').onclick=loadNotificationCampaignReports});
