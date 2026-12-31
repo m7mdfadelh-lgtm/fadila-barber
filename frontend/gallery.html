@@ -120,6 +120,12 @@
     .modal.active {
       display: flex;
     }
+  body{padding:0;color:#102a4c}body:after{display:none}
+    .gallery-return-bar{padding-top:max(12px,env(safe-area-inset-top))}
+    body>header{justify-content:center;border-bottom:4px solid #1768d1;padding:0}
+    body>header img.logo-img{width:152px;height:92px;object-fit:cover}
+    .gallery-item{padding:0;background:#eaf3ff;box-shadow:none;border:0}
+    #modalImage{border:none}#closePhoto{position:absolute;top:max(14px,env(safe-area-inset-top));left:12px;border-radius:50%;width:46px;height:46px;background:white;color:#102a4c;font-size:23px;padding:0}
   </style>
 </head>
 
@@ -139,7 +145,7 @@
     
     <div id="successMessage" class="success-banner" style="display: none;"></div>
     
-    <h2 style="text-align:center; color:#d4af37; margin-bottom:20px;">
+    <h2 style="text-align:center; color:#102a4c; margin-bottom:20px;">
       معرض أعمالنا
     </h2>
 
@@ -155,7 +161,7 @@
 </footer>
 
 <div class="modal" id="imageModal" role="dialog" aria-modal="true" aria-label="عرض الصورة" onclick="if(event.target===this)closeModal()">
-  <img id="modalImage">
+  <button id="closePhoto" aria-label="إغلاق" onclick="closeModal()">×</button><img id="modalImage" alt="Fadila Barber">
 </div>
 
 <script src="config.js?v=38"></script>
@@ -182,22 +188,22 @@ async function loadGallery() {
     }
 
     images.forEach((img, index) => {
-      const div = document.createElement("div");
+      const div = document.createElement("button");
       div.className = "gallery-item";
       const imageUrl = `${API_URL}/gallery/${encodeURIComponent(img._id)}/image?v=2`;
       const image = document.createElement("img");
       image.src = imageUrl;
-      image.alt = `صورة ${index + 1} من أعمال فاديلا`;
+      image.alt = (document.documentElement.lang==="he"?"תמונה ":"صورة ")+(index+1);
       image.loading = "lazy";
       image.decoding = "async";
       div.appendChild(image);
 
       div.addEventListener("click", () => {
         modalImage.src = imageUrl;
-        modal.classList.add("active");
+        modal.classList.add("active");document.getElementById("closePhoto").focus();
       });
 
-      grid.appendChild(div);
+      grid.appendChild(div);if(location.hash.slice(1)===img._id)div.click();
     });
 
   } catch (err) {
@@ -254,5 +260,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 </script>
 
+<script src="language.js?v=1"></script>
 </body>
 </html>

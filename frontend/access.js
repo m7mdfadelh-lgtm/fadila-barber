@@ -10,6 +10,7 @@ window.FadilaAccess=(()=>{
  const hide=()=>{box.close();box.replaceChildren()};
  const snoozeKey=()=>'push-later-'+user.id;
  function modal(title,content,buttons,onDismiss=hide){
+  box.classList.remove('salon-guide');
   box.innerHTML='<h2 id="accessHeading"></h2>'+content+'<p class="message" id="accessStatus" role="status"></p>';
   by('accessHeading').textContent=title;
   for(const [label,action] of buttons){
@@ -55,11 +56,13 @@ window.FadilaAccess=(()=>{
   }
  }
  function guide(after=hide){
-  const book=()=>{setBookingFormOpen(true);by('bookingCard').scrollIntoView({behavior:'smooth'});after()};
-  modal('أهلًا '+user.name+'، نوّرت فاديلا!','<p>موعدك، رسائلك ونقاطك كلها بمكان واحد.</p>'+
-   '<ol><li>اضغط «حجز موعد» واختَر الخدمة.</li><li>حدّد اليوم والساعة المناسبة. إذا اليوم مليان، سجّل بقائمة الانتظار.</li>'+
-   '<li>اضغط «تأكيد الموعد» وتابع حالة الحجز في «مواعيدي».</li></ol>',
-   [['احجز أول موعد',book],['فهمت',after]],after);
+  const book=()=>{setBookingFormOpen(true);after()};
+  modal(Salon.hello(user.name),'<p>احجز موعدك بثلاث خطوات</p>'+
+    '<ol><li data-icon="cut">اختر الخدمة</li><li data-icon="calendar">حدّد اليوم والساعة</li>'+
+    '<li data-icon="check">أكّد الحجز</li></ol>',
+    [['احجز موعد',book],['تصفّح التطبيق',after]],after);
+  box.classList.add('salon-guide');
+  Salon.icons(box);
  }
  const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
  function guidance(){

@@ -26,6 +26,7 @@ const Club = (() => {
   }
   async function goToClub(refresh=true) {
     closeMessages();
+    window.Salon?.page("home");
     if(refresh) await load(false);
     get('club').scrollIntoView({block:'start'});
   }
@@ -62,6 +63,7 @@ const Club = (() => {
       <strong>${member.stamps} من ${member.target} · متبقّي ${Math.max(0,member.target-member.stamps)} للحصول على ${member.discount===100?'خدمة مجانية':'خصم '+member.discount+'%'}</strong>
       <small>✂️ اجمع ${member.target} حلاقات خلال ${months} أشهر. تُحسب المدة لكل نقطة من تاريخ الحلاقة.</small>
       ${member.oldestValidThrough?'<small>أقدم نقطة صالحة حتى '+date(member.oldestValidThrough)+'</small>':''}`:'';
+    window.Salon?.stamps(member);
     const rule=member.birthdayRule;
     if(rule) panel.insertAdjacentHTML('beforeend',`<details class="club-item"><summary>🎂 شروط هدية عيد الميلاد</summary>
       <p>خصم ${rule.percent}% لمرة واحدة لمدة ${rule.days} أيام من يوم ميلادك.</p>
@@ -92,11 +94,7 @@ const Club = (() => {
           await send('choice/'+r._id,{service:service._id});
           r.service=service._id;
           r.state='selected';
-          setBookingFormOpen(true);
-          get('service').value=service.name;
-          booking(r._id);
-          get('bookingCard').scrollIntoView();
-          await loadSlots();
+          await Booking.select(service.name,undefined,undefined,r._id);
         } catch(error) {alert(error.message);}
         finally {button.disabled=false;}
       };
