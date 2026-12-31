@@ -5,6 +5,7 @@ const waitlistEntrySchema = new mongoose.Schema({
   customerName: { type: String, required: true },
   service: { type: String, required: true },
   date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+  periods: { type: [{type: String, enum: ['morning','afternoon','evening']}], default: [] },
   notifiedAt: { type: Date, default: null }
 }, { timestamps: true });
 
