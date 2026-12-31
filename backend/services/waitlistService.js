@@ -2,13 +2,19 @@ const WaitlistEntry = require('../models/WaitlistEntry');
 const pushService = require('./pushService');
 const { getJerusalemDateString, formatJerusalemDate } = require('../utils/timeZone');
 
+// Stored appointment times are salon-local. Legacy entries have no restriction.
+function matchesPeriod(periods, time) {
+  const hour = Number(time.split(':')[0]);
+  return !periods?.length || periods.includes(hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening');
+}
+
 async function notifyForReleasedAppointment(appointment) {
   const date = getJerusalemDateString(appointment.date);
   const now=new Date();
   if(appointment.date<=now)return;
   const service=await require('../models/Service').findOne({name:appointment.service});
   if(!service)return;
-  const slot={id:String(appointment._id),status:'confirmed',customerName:'متاح',time:appointment.time,duration:service.duration};
+  const slot={id:'opening-'+appointment._id,status:'confirmed',customerName:'متاح',time:appointment.time,duration:service.duration};
   const {jerusalemDateTimeToUtc:at}=require('../utils/timeZone');
   const rows=await require('../models/Appointment').find({date:{$gte:at(date,'00:00'),$lte:at(date,'23:59')},status:{$ne:'cancelled'}});
   const settings=await require('../models/BusinessSettings').findOne();
@@ -18,6 +24,7 @@ async function notifyForReleasedAppointment(appointment) {
     $or: [{ service: appointment.service }, { service: '*' }]
   });
   for (const entry of entries) {
+    if (!matchesPeriod(entry.periods, appointment.time)) continue;
     try {
       const result = await pushService.sendToUser(entry.customer, {
         title: 'توفّر موعد في اليوم اللي طلبته',
@@ -35,4 +42,4 @@ async function notifyForReleasedAppointment(appointment) {
   }
 }
 
-module.exports = { notifyForReleasedAppointment };
+module.exports = { notifyForReleasedAppointment, matchesPeriod };

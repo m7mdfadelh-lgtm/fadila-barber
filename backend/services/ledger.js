@@ -36,12 +36,14 @@ function record(account,body,actor,at,booking) {
   const method=body.method??null;check(method===null||[0,1,2,3,4].includes(method));
   if(action==='charge'){
     const cents=amount(body.cents),paid=body.paid??0;
-    check(Number.isSafeInteger(paid)&&paid>=0&&(paid<cents||(booking&&body.sale===true&&paid===cents)),'الدفعة يجب أن تكون أقل من المبلغ الإجمالي');
+    const manual = !booking && !body.appointment && body.manual === true;
+    if (manual && paid) check(method !== null,'اختر طريقة الدفع');
+    check(Number.isSafeInteger(paid)&&paid>=0&&(paid<cents||((booking||manual)&&body.sale===true&&paid===cents)),'الدفعة يجب أن تكون أقل من المبلغ الإجمالي');
     if(booking){
       check(!account.bookings.includes(booking.id),'تم تسجيل هذا الموعد مسبقاً',409);
       account.bookings.push(booking.id);
     }
-    const description=[booking?.label,note.trim()].filter(Boolean).join(' · ');
+    const description=[booking?.label,note.trim()].filter(Boolean).join(' · ') || (manual?'مبلغ يدوي':'');
     account.entries.push({kind:'charge',cents,appointment:booking?.id,note:description||'دين يدوي',actor,at});
     if(paid) account.entries.push({kind:'payment',cents:paid,method,sale:paid===cents,note:(paid===cents?'تسديد · ':'دفعة أولى · ')+description,actor,at});
   }else if(action==='pay'){

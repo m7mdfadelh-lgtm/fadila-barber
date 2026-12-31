@@ -39,7 +39,7 @@ const Debts=(()=>{
   }
   function profile(id){
     if(!ready)return '';
-    return `<div class="debt-actions">${badge(id)}${action('＋ إضافة دين','add',id)}${accounts.has(id)?action('سجل الدفعات','open',id):''}</div>`;
+    return `<div class="debt-actions">${badge(id)}${action('＋ إضافة مبلغ يدوي','add',id)}${accounts.has(id)?action('سجل الدفعات','open',id):''}</div>`;
   }
   function render(){
     const due=[...accounts.values()].filter(a=>a.balance>0);
@@ -49,6 +49,7 @@ const Debts=(()=>{
     $('debtTotal').textContent=ready?price(total):'—';
     $('debtCount').textContent=ready?'عدد العملاء المدينين: '+due.length:'تعذّر تحميل السجل. حدّث الصفحة.';
     $('addDebt').disabled=!ready;
+    for(const b of document.querySelectorAll('[data-debt-op="choose"]'))b.disabled=!ready;
     const q=$('debtSearch').value.trim();
     const rows=(mode==='due'?due:[...accounts.values()]).filter(a=>matches(person(a.id),q))
       .sort((a,b)=>b.balance-a.balance||new Date(b.entries.at(-1).at)-new Date(a.entries.at(-1).at));
@@ -81,13 +82,14 @@ const Debts=(()=>{
     modal('حساب العميل',identity(p)+`
       <div class="debt-sum"><span>المتبقي للدفع</span><bdi>${price(a.balance)}</bdi></div>
       <div class="debt-actions">${a.balance?action('تسديد كامل','full',id,'debt-green')+action('تسديد جزئي','pay',id,'debt-orange'):''}
-      ${action('＋ إضافة دين','add',id)}${a.balance&&p.phone?action('تذكير واتساب','wa',id):''}</div>
+      ${action('＋ إضافة مبلغ يدوي','add',id)}${a.balance&&p.phone?action('تذكير واتساب','wa',id):''}</div>
       <details ${a.balance?'open':''}><summary>تفاصيل الديون</summary>${history('charge')}</details>
       <details ${a.balance?'':'open'}><summary>سجل الدفعات</summary>${history('payment')}</details>`);
   }
   function choose(){
     selected='';
-    modal('إضافة دين','<label>البحث بالاسم أو الهاتف<input type="search" autocomplete="off" id="debtLookup" placeholder="اسم العميل أو رقم الهاتف"></label><div id="debtOptions"></div>');
+    modal('إضافة مبلغ يدوي','<label>البحث بالاسم أو الهاتف<input type="search" autocomplete="off" id="debtLookup" placeholder="اسم العميل أو رقم الهاتف"></label><div id="debtOptions"></div>');
+    if(!customers.length){$('debtOptions').textContent='لا يوجد زبائن. أضف زبوناً من القائمة أو حدّث البيانات.';return}
     const filter=()=>{$('debtOptions').innerHTML=customers.filter(c=>matches(c,$('debtLookup').value)).map(c=>action(safe(c.name)+' · <bdi>'+safe(c.phone)+'</bdi>','add',c.id)).join('')||'لا توجد نتائج'};
     $('debtLookup').oninput=filter;filter();$('debtLookup').focus();
   }
@@ -103,30 +105,43 @@ const Debts=(()=>{
     selected=key;
     const acc=accounts.get(key),balance=acc?.balance||0,isPay=op==='pay',partial=op==='partial';
     const expectedPrice=a?servicePrice(a):undefined;
-    const sale=op==='sale';
-    const title={sale:'تسجيل الدفعة الفعلية',add:'إضافة دين',unpaid:'لم يدفع',partial:'دفع جزئي',pay:'تسديد جزئي'}[op];
+    const sale=op==='sale',manual=op==='add';
+    const title={sale:'تسجيل الدفعة الفعلية',add:'إضافة مبلغ يدوي',unpaid:'لم يدفع',partial:'دفع جزئي',pay:'تسديد جزئي'}[op];
     modal(title,identity(p)+`<form id="debtForm">
       ${a?`<p>${safe(a.service)} · ${appointmentDateString(a)+' '+safe(a.time)}<br>السعر بعد الخصم: <bdi>${price(expectedPrice)}</bdi></p>`:''}
       ${moneyField('debtAmount',isPay||sale?'المبلغ المدفوع':'المبلغ الإجمالي',a?expectedPrice/100:'')}
-      ${partial?moneyField('debtPaid','المبلغ المدفوع الآن'):''}
-      ${sale||partial||isPay?'<label>طريقة الدفع<select id="paymentMethod" required><option value="">اختر طريقة الدفع</option><option value="0">نقدًا</option><option value="1">بطاقة</option><option value="2">تحويل بنكي</option><option value="3">Bit</option><option value="4">PayBox</option></select></label>':''}
+      ${manual?'<label>حالة الدفع<select id="manualState"><option value="due">لم يدفع</option><option value="part">دفع جزئي</option><option value="all">دفع كامل</option></select></label>':''}
+      ${partial||manual?moneyField('debtPaid','المبلغ المدفوع الآن'):''}
+      ${sale||partial||isPay||manual?'<label>طريقة الدفع<select id="paymentMethod" required><option value="">اختر طريقة الدفع</option><option value="0">نقدًا</option><option value="1">بطاقة</option><option value="2">تحويل بنكي</option><option value="3">Bit</option><option value="4">PayBox</option></select></label>':''}
       <label>التفاصيل أو الملاحظة (اختياري)<input id="debtNote" maxlength="250" placeholder="${isPay?'تفاصيل الدفعة':'مثلاً: شامبو أو واكس'}"></label>
       <output class="debt-sum" id="debtRemaining" aria-live="polite"></output>
       ${canArrive?'<button type="submit" value="arrive">تأكيد الحضور وحفظ الدين</button>':''}
-      <button type="submit">${isPay||sale?'تسجيل الدفعة':canArrive?'حفظ الدين فقط دون تأكيد الحضور':'حفظ الدين'}</button>
+      <button type="submit">${isPay||sale?'تسجيل الدفعة':canArrive?'حفظ الدين فقط دون تأكيد الحضور':manual?'حفظ المبلغ':'حفظ الدين'}</button>
     </form>`);
-    const values=()=>({cents:amount($('debtAmount').value),paid:sale?amount($('debtAmount').value):partial?amount($('debtPaid').value):0});
+    const state=()=>manual?$('manualState').value:'';
+    function values(){
+      const cents=amount($('debtAmount').value);
+      const paid=sale||state()==='all'?cents:partial||state()==='part'?amount($('debtPaid').value):0;
+      return {cents,paid};
+    }
     const preview=()=>{
+      if(manual){
+        for(const [field,show] of [['debtPaid',state()==='part'],['paymentMethod',state()!=='due']]){
+          $(field).disabled=!show;
+          $(field).closest('label').hidden=!show;
+        }
+      }
       const {cents,paid}=values();
       const next=balance+(isPay?-cents:cents-paid);
-      $('debtRemaining').textContent=next<0||paid>cents?'تحقق من المبلغ':'الرصيد بعد الحفظ: '+price(next);
+      $('debtRemaining').textContent=next<0||paid>cents?'تحقق من المبلغ':
+        (manual?'دخل الآن '+price(paid)+' · دين جديد '+price(cents-paid)+' · ':'')+'الرصيد بعد الحفظ: '+price(next);
     };
-    const f=$('debtForm');f.oninput=preview;preview();
+    const f=$('debtForm');f.oninput=preview;f.onchange=preview;preview();
     f.onsubmit=async e=>{
       e.preventDefault();
       const {cents,paid}=values();
       if(isPay&&cents>balance)return $('debtError').textContent='المبلغ أكبر من الرصيد';
-      if(partial&&(!Number.isSafeInteger(paid)||paid<=0||paid>=cents))return $('debtError').textContent='يجب أن تكون الدفعة أكبر من صفر وأقل من المبلغ الإجمالي';
+      if((partial||state()==='part')&&(!Number.isSafeInteger(paid)||paid<=0||paid>=cents))return $('debtError').textContent='يجب أن تكون الدفعة أكبر من صفر وأقل من المبلغ الإجمالي';
       if(saving)return;
       if(canArrive&&e.submitter?.value==='arrive'){
         if(cents!==expectedPrice)return $('debtError').textContent='استخدم سعر الخدمة بعد الخصم لتأكيد الحضور';
@@ -142,7 +157,8 @@ const Debts=(()=>{
         return;
       }
       if((isPay||sale)&&!confirm('تأكيد تسديد '+price(cents)+'؟'))return;
-      submit({sale,method:$('paymentMethod')?Number($('paymentMethod').value):null,account:key,version:acc?.version??0,action:isPay?'pay':'charge',cents,paid,note:$('debtNote').value,appointment:a?._id,expectedPrice});
+      if(manual&&!confirm('تسجيل '+price(cents)+' باسم '+p.name+'؟\nالمدفوع الآن '+price(paid)+' · المتبقي '+price(cents-paid)))return;
+      submit({manual,sale:sale||state()==='all',method:$('paymentMethod')&&!$('paymentMethod').disabled?Number($('paymentMethod').value):null,account:key,version:acc?.version??0,action:isPay?'pay':'charge',cents,paid,note:$('debtNote').value,appointment:a?._id,expectedPrice});
     };
   }
   async function submit(body){

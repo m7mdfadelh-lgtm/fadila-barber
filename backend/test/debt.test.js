@@ -68,3 +68,17 @@ test('report counts each active receipt once on its payment day',{skip:!fs.exist
   await run();
   assert.equal($('summaryMonthRevenue').textContent,'₪10');
 });
+test('owner manual charges have no attendance and count only recorded receipts',()=>{
+  for(const paid of [0,1250,5000]){
+    const a=account(),body=request('charge',5000,{manual:true,paid,method:paid?0:null,sale:paid===5000,note:'Hair product'});
+    assert.equal(record(a,body,actor,day),true);
+    assert.equal(record(a,body,actor,day),false);
+    assert.equal(balance(a),5000-paid);
+    assert.deepEqual(Array.from(a.bookings),[]);
+    assert.equal(present(a).entries.filter(e=>e.kind==='payment').reduce((s,e)=>s+e.cents,0),paid);
+    assert.equal(a.entries[0].note,'Hair product');
+  }
+  for(const extra of [{paid:100},{paid:5000,sale:true},{paid:5001,sale:true,method:1},{paid:5000,method:1}]){
+    assert.throws(()=>record(account(),request('charge',5000,{manual:true,...extra}),actor,day));
+  }
+});

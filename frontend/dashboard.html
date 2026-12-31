@@ -10,12 +10,13 @@
 <link rel="stylesheet" href="debts.css?v=1">
 <link rel="stylesheet" href="notifications.css?v=1">
 <link rel="stylesheet" href="upgrade.css?v=1">
+<link rel="stylesheet" href="salon.css?v=1">
 </head>
-<body class="owner-page">
+<body class="owner-page salon">
 
 <section id="ownerWelcomeView" class="welcome-screen owner-welcome" aria-labelledby="ownerWelcomeTitle">
   <div class="welcome-stage">
-    <h1 id="ownerWelcomeTitle" class="welcome-title">أهلاً وسهلاً بكم في فاديلا باربر</h1>
+    <img src="images/Logo.png" width="230" alt="Fadila Barber"><h1 id="ownerWelcomeTitle" class="welcome-title">لوحة الإدارة</h1>
     <button id="ownerEnterButton" class="glass-entry" type="button">دخول</button>
   </div>
 </section>
@@ -32,6 +33,9 @@
 
   <section id="ownerOverview" class="card owner-dashboard-panel owner-overview" data-owner-panel="overview" aria-labelledby="ownerOverviewTitle">
     <div class="owner-overview-heading"><div><h2 id="ownerOverviewTitle">نظرة عامة</h2><p id="ownerOverviewDate" class="muted"></p></div></div>
+    <div class="frontActions">
+      <button data-overview-target="create-appointment" data-icon="calendar">حجز موعد</button>
+      <button data-debt-op="choose" data-icon="wallet" disabled>إضافة مبلغ يدوي</button></div>
     <div class="owner-overview-stats">
       <button id="debtOverviewButton" type="button" class="owner-overview-stat" data-overview-target="debts">
         <span class="owner-overview-icon">₪</span><span class="owner-overview-stat-copy"><small>ديون العملاء</small><span id="debtOverviewCount">جارٍ التحميل…</span></span>
@@ -53,19 +57,21 @@
     <div class="owner-overview-quick">
       <h3>إجراءات سريعة</h3>
       <div class="owner-overview-quick-grid">
+        <button type="button" data-overview-target="revenue" data-icon="wallet">الإيرادات</button>
+        <button type="button" data-overview-target="manage-customers" data-icon="person">إدارة الزبائن</button>
         <button type="button" data-overview-target="appointments"><span aria-hidden="true">▣</span> عرض المواعيد</button>
         <button type="button" data-overview-target="waitlist"><span aria-hidden="true">◷</span> قائمة الانتظار</button>
         <button type="button" data-overview-target="customer-notification"><span aria-hidden="true">♧</span> إرسال إشعار</button>
         <button type="button" data-overview-target="gallery"><span aria-hidden="true">▧</span> معرض الأعمال</button>
       </div>
     </div>
-    <article class="owner-overview-next">
+    <button type="button" data-overview-target="appointments" class="owner-overview-next">
       <div><small>الموعد القادم</small><strong id="overviewNextName">جارٍ تحميل المواعيد...</strong><span id="overviewNextService"></span></div>
       <time id="overviewNextTime"></time>
-    </article>
+    </button>
   </section>
   <section class="card owner-dashboard-panel hidden" data-owner-panel="debts" id="debtPanel">
-    <div class="debt-head"><h2>ديون العملاء</h2><button id="addDebt" type="button" class="compact" disabled data-debt-op="choose">＋ إضافة دين</button></div>
+    <div class="debt-head"><h2>ديون العملاء</h2><button id="addDebt" type="button" class="compact" disabled data-debt-op="choose">＋ إضافة مبلغ يدوي</button></div>
     <div class="debt-sum"><span>إجمالي الديون<br><small id="debtCount"></small></span><bdi id="debtTotal">—</bdi></div>
     <label>البحث بالاسم أو الهاتف<input type="search" id="debtSearch" placeholder="اسم العميل أو رقم الهاتف" autocomplete="off"></label>
     <div class="debt-tabs"><button data-debt-mode="due" aria-pressed="true">ديون مستحقة</button><button data-debt-mode="all" aria-pressed="false">كل الحسابات</button></div>
@@ -162,6 +168,13 @@
       <div id="galleryAdminList" class="owner-gallery-list"></div>
     </div>
   </section>
+  <nav class="dock" id="ownerDock" aria-label="التنقّل">
+    <button data-icon="home" data-owner-target="overview" aria-label="الرئيسية"></button>
+    <button data-icon="chat" id="ownerInbox" aria-label="الرسائل"></button>
+    <button data-icon="cut" data-owner-target="create-appointment" class="primaryDock" aria-label="حجز موعد"></button>
+    <button data-icon="calendar" data-owner-target="appointments" aria-label="المواعيد"></button>
+    <button data-icon="menu" id="ownerMenu" aria-label="القائمة"></button>
+  </nav>
 </main>
 <dialog id="debtDialog" aria-labelledby="debtTitle" dir="rtl">
   <header><h2 id="debtTitle"></h2><button id="debtClose" type="button" class="secondary compact">إغلاق</button></header>
@@ -255,5 +268,5 @@
       </div>
     </section>
   </div>
-<script src="club.js?v=5"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=1"></script><script src="debts.js?v=5"></script><script src="notifications.js?v=1"></script><script src="rebooking.js?v=1"></script><script src="agenda.js?v=1"></script><script src="dashboard.js?v=88"></script>
+<script src="club.js?v=5"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=1"></script><script src="debts.js?v=6"></script><script src="notifications.js?v=1"></script><script src="rebooking.js?v=1"></script><script src="agenda.js?v=1"></script><script src="dashboard.js?v=90"></script><script src="salon.js?v=1"></script>
 </body></html>
