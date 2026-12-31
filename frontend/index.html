@@ -69,18 +69,6 @@
       <button type="button" id="birthExit" class="secondary">تسجيل الخروج</button>
     </form>
     <div id="customerView" class="hidden">
-      <section class="salon-hero" id="hero">
-        <div id="slides"></div>
-        <button class="plain hidden" id="slideControl" aria-label="إيقاف الصور"></button>
-        <div id="slideDots"></div>
-      </section>
-      <section id="homeSheet">
-        <div class="hello"><div><h2 id="welcome"></h2><p>جاهز لحلاقة جديدة؟</p></div>
-          <button id="reserve" data-icon="calendar">احجز موعد</button></div>
-        <div id="upcoming" class="hidden"></div>
-        <p id="homeStatus" role="status" class="message"></p>
-        <p id="loadProblem" class="hidden" role="alert">تعذّر تحديث المواعيد <button class="plain" id="retryHome">تحديث البيانات</button></p>
-      <section id="customerBalance" class="card customer-balance hidden" aria-labelledby="balanceTitle" aria-live="polite" aria-atomic="true"></section>
       <div id="customerNavBackdrop" class="customer-nav-backdrop hidden"></div>
       <nav id="customerNavDrawer" class="customer-nav-drawer" aria-label="قائمة العميل" aria-hidden="true">
         <div class="customer-nav-heading"><h2>حسابي</h2><button id="customerNavClose" class="customer-nav-close" type="button" aria-label="إغلاق القائمة">×</button></div>
@@ -99,6 +87,18 @@
         <button class="secondary customer-nav-item" data-icon="person" id="accountOpen" type="button">إعدادات الحساب</button>
         <button class="secondary customer-nav-item" data-icon="exit" id="logoutButton" type="button">تسجيل الخروج</button>
       </nav>
+      <section class="salon-hero" id="hero">
+        <div id="slides"></div>
+        <button class="plain hidden" id="slideControl" aria-label="إيقاف الصور"></button>
+        <div id="slideDots"></div>
+      </section>
+      <section id="homeSheet">
+        <div class="hello"><div><h2 id="welcome"></h2><p>جاهز لحلاقة جديدة؟</p></div>
+          <button id="reserve" data-icon="calendar">احجز موعد</button></div>
+        <div id="upcoming" class="hidden"></div>
+        <p id="homeStatus" role="status" class="message"></p>
+        <p id="loadProblem" class="hidden" role="alert">تعذّر تحديث المواعيد <button class="plain" id="retryHome">تحديث البيانات</button></p>
+      <section id="customerBalance" class="card customer-balance hidden" aria-labelledby="balanceTitle" aria-live="polite" aria-atomic="true"></section>
       <button id="repeatLastBooking" data-icon="reload" class="plain hidden" type="button">احجز خدمتك السابقة</button>
       <section id="customerGallerySection" class="card customer-gallery-card hidden" aria-labelledby="customerGalleryTitle">
         <div class="customer-gallery-heading"><div><h2 id="customerGalleryTitle">من أعمالنا</h2></div><a class="customer-gallery-all" href="gallery.html">عرض الكل</a></div>
