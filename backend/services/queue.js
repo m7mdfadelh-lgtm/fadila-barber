@@ -106,7 +106,7 @@ async function transact(user,id,body,action){
 async function notify(action,{entry,time,appointment},send){
   const details=`${entry.service} · ${formatJerusalemDate(at(entry.date,time))} · ${time}`;
   if(action==='offer')return push.sendToUser(entry.customer,{
-    title:'اقتراح موعد من فاديلا',body:details+' · افتح التطبيق للقبول أو الرفض. الموعد غير محجوز بعد.',
+    title:'اقتراح موعد من صالون فضيلة',body:details+' · افتح التطبيق للقبول أو الرفض. الموعد غير محجوز بعد.',
     url:'./index.html',tag:'queue-offer-'+entry.offer._id
   });
   if(action==='assign'){
