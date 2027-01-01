@@ -70,6 +70,7 @@ const appointmentSchema = new mongoose.Schema({
     default: null
   },
 
+  oneOffReminderFor: Date,
   clientReminderSent: {
     type: Boolean,
     default: false
