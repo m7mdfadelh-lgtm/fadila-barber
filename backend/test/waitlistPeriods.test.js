@@ -32,7 +32,9 @@ test('customer can change their own time preferences without a second entry',asy
   }
 });
 test('release notifies matching preferences and older entries only',async t=>{
-  const pushed=[],saved=[];
+  const pushed=[],saved=[],owner=[];
+  t.mock.method(require('../services/pushService'),'sendToOwners',async p=>owner.push(p));
+  t.after(()=>{assert.equal(owner.length,1);assert.match(owner[0].body,/3$/)});
   const rows=[['a',['morning']],['b',['afternoon']],['c',['morning','evening']],['d',undefined],['e',[]]]
     .map(([customer,periods])=>({customer,periods,save:async()=>saved.push(customer)}));
   t.mock.method(Service,'findOne',async()=>({duration:30}));
