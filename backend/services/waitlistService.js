@@ -23,8 +23,15 @@ async function notifyForReleasedAppointment(appointment) {
     date,
     $or: [{ service: appointment.service }, { service: '*' }]
   });
-  for (const entry of entries) {
-    if (!matchesPeriod(entry.periods, appointment.time)) continue;
+  const matching=entries.filter(e=>matchesPeriod(e.periods,appointment.time));
+  if(matching.length){
+    try {
+      await pushService.sendToOwners({title:'موعد متاح لقائمة الانتظار',
+        body:`${formatJerusalemDate(appointment.date)} · ${appointment.time} · ${appointment.service} · عدد الطلبات المناسبة: ${matching.length}`,
+        url:'./dashboard.html',tag:'queue-open-'+appointment._id+'-'+Date.now()});
+    } catch(e){console.error('Waitlist owner alert:',e.name)}
+  }
+  for (const entry of matching) {
     try {
       const result = await pushService.sendToUser(entry.customer, {
         title: 'توفّر موعد في اليوم اللي طلبته',

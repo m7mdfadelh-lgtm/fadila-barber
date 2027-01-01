@@ -73,6 +73,7 @@ function log(a,before,actor,session,removed=false){
 }
 async function record(a,before,actor,removed=false){
   if(!a._id)return;
+  if(before&&!removed&&a.status!=='cancelled')checkReleased([{before,after:info(a)}]);
   try{await log(a,before,actor,undefined,removed)}catch(e){console.error('History:',e.name)}
 }
 
@@ -114,7 +115,12 @@ function assign(a,c,now){
   a.duration=c.duration;
 }
 
-async function saveBatch(changes,actor){
+function checkReleased(changes){
+  const old=changes.filter(({before:b,after:a})=>b&&b.status!=='cancelled'&&b.date>=day()&&
+    (b.date!==a.date||b.time!==a.time||b.duration>a.duration)).map(({before})=>before);
+  if(old.length)require('./queue').alertMoved(old).catch(e=>console.error('Openings:',e.name));
+}
+async function saveBatch(changes,actor,report=false){
   if(!Array.isArray(changes)||!changes.length||changes.length>100)fail('تحقّق من المواعيد المحددة');
   const ids=changes.map(c=>c?.id);
   if(ids.some(id=>typeof id!=='string'||!/^([a-f0-9]{24}|draft-[\da-f-]{8,64})$/.test(id))||new Set(ids).size!==ids.length)
@@ -134,13 +140,15 @@ async function saveBatch(changes,actor){
       await a.save({session});
       await log(a,previous[i],actor,session);
     }
-    return rows.map((a,i)=>({id:a.id,created:!previous[i],name:a.customerName,customer:a.customer,...info(a)}));
+    const saved=rows.map((a,i)=>({id:a.id,created:!previous[i],name:a.customerName,customer:a.customer,...info(a)}));
+    return report?{previous,saved}:saved;
   },{maxCommitTimeMS:10000});
 }
 
 exports.apply=async(req,res)=>{
   try{
-    const rows=await saveBatch(req.body?.changes,req.user._id);
+    const {saved:rows,previous}=await saveBatch(req.body?.changes,req.user._id,true);
+    checkReleased(rows.map((after,i)=>({before:previous[i],after})));
     res.json({success:true,saved:rows.length});
     if(req.body.notifyCustomer===true)for(const a of rows)if(a.customer){
       push.sendToUser(a.customer,{title:a.created?'تم تأكيد موعدك':'تم تعديل موعدك',
