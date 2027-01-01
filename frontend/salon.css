@@ -217,3 +217,80 @@ body.salon.owner-page .date-hours-controls {grid-template-columns:repeat(auto-fi
 @media(max-width:480px){
   body.salon.owner-page :is(.owner-date-time-pair,.date-range-fields,.message-edit-schedule,.appointment-date-time,.appointment-date-time .grid-two) {grid-template-columns:minmax(0,1fr)}
 }
+
+/* v94 — keep native pickers within their own tracks, including iOS. */
+.salon :is(.grid-two,.owner-date-time-pair,.working-hours-times,.appointment-date-time,.date-hours-panel,.message-edit-schedule,.customer-booking-date-time,.wait-filters,.qRow,.appointment-editor,.section-content,.appointment-list,.appointment-summary-text,.customer-message-item,.message-item,.change-request-form,.customer-message-actions,.frontActions,.pair,.dayRow,.periods,.message-actions)>*{min-inline-size:0;box-sizing:border-box;max-inline-size:100%}
+.salon :is(input[type=date]:not(#date),input[type=time],select,textarea){box-sizing:border-box!important;min-width:0!important;max-width:100%!important;min-inline-size:0!important;max-inline-size:100%!important}
+.salon :is(input[type=date]:not(#date),input[type=time]){-webkit-appearance:none;appearance:none;display:block;width:100%!important;inline-size:100%!important;text-align:center;font-size:16px;line-height:1.25;padding-inline:7px!important;min-height:46px}
+.salon input::-webkit-date-and-time-value{min-width:0;margin:0;text-align:center;line-height:1.35}
+.salon :is(input[type=date],input[type=time])::-webkit-datetime-edit{min-width:0;padding:0}
+body.salon :is(.owner-date-time-pair,.appointment-date-time,.working-hours-times,.message-edit-schedule,.customer-booking-date-time){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px!important;align-items:end;width:100%;min-width:0;box-sizing:border-box}
+.salon :is(.owner-date-time-pair,.appointment-date-time,.working-hours-times,.message-edit-schedule,.customer-booking-date-time)>label{display:flex;flex-direction:column;gap:7px;margin:0;min-width:0}
+.salon :is(.owner-date-time-pair,.appointment-date-time,.working-hours-times,.message-edit-schedule,.customer-booking-date-time,.wait-filters) :is(input,select){display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;height:48px!important;min-height:48px;margin:0!important;padding-block:6px;font-size:16px;border-radius:13px}
+.salon .working-hours-times input[type=time]{font-variant-numeric:tabular-nums;font-weight:650;height:44px!important;min-height:44px}
+.salon.owner-page .working-hours-row{padding:12px 2px;gap:9px 14px}
+.salon.owner-page .working-hours-time-field{font-size:13px;color:#526986}
+.salon :is(.owner-date-time-pair,.message-edit-schedule,.customer-booking-date-time){margin-block:12px 16px}
+.salon :is(.customer-message-actions,.message-actions,.section-heading-actions,.bookingBar,.contactRow){flex-wrap:wrap}
+.salon :is(.customer-message-heading,.message-item,.qRow,.qStatus,.appointment-summary-text,.appointment-customer-note,.frontActions,.periods,.customer-change-request,.feedback-item,.section-heading,.customer-nav-profile,.conversation-message,.selection,.appointment,.pair) :is(h2,h3,strong,p,button,a,span,small){overflow-wrap:anywhere;white-space:normal;min-width:0}
+.salon :is(.dayRow,#dateStrip,#slotGrid,.frontActions,.periods,.pair,.bookingBar,.hello,.selection,.customer-message-heading,.customer-message-item,.messages-list,.message-item,.message-appointment-editor,.appointment,.change-request-form){min-width:0;box-sizing:border-box}
+.salon #servicesList button>div{flex:1}
+.salon :is(.customer-message-heading,.qLine){display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.salon :is(.app-shell,#ownerAppContent){padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+.salon :is(.app-shell input,.app-shell select,.app-shell textarea,.app-shell button,.app-shell a){scroll-margin-block:20px calc(114px + env(safe-area-inset-bottom))}
+.salon :is(.customer-message-actions,.message-actions) button{flex:1 1 100px;max-width:100%}
+.salon #queueCount{position:absolute;inset:4px auto auto 4px;display:inline-grid;place-items:center;min-width:22px;min-height:22px;padding:2px 6px;border-radius:2em;background:#e7f2ff;color:#145eac;font-size:13px}
+.salon #ownerOverview [data-overview-target=waitlist]{position:relative}
+.salon .qTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:5px;background:#eaf2fb;border-radius:17px;margin:0 0 15px;gap:4px}
+.salon .qTabs button{border:0;color:#365479;background:transparent;box-shadow:none;font-weight:700;min-height:45px;margin:0;padding:8px 4px;font-size:15px;min-width:0}
+.salon .qTabs button[aria-current]{background:white;box-shadow:0 2px 8px #00366a1c;color:#1057a4;border-radius:13px}
+.salon .wait-filters{margin-bottom:12px}
+.salon .wait-filters label{margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:#304d70;font-size:14px}
+.salon .wait-filters button{margin:0;min-height:44px}
+.salon .wait-filters .wide{grid-column:1/-1}
+.salon .qHelp{color:#365479;line-height:1.55;margin-block:10px;font-size:14px}
+.salon .qHelp summary{cursor:pointer}
+.salon .qStatus:empty,.salon #qError:empty{display:none}
+.salon :is(.qStatus,#offersHomeStatus,#offersInboxStatus){background:#ecf4ff;color:#0c477f;padding:12px 14px;font-size:15px;border-radius:13px;overflow-wrap:anywhere}
+.salon .qRow{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:16px;border-radius:18px;border:1px solid var(--edge);border-inline-start:4px solid #246bc1;background:white;color:var(--ink);text-align:start;box-shadow:0 3px 14px #17395908}
+.salon .qRow.canBook{border-inline-start-color:#128059;background:linear-gradient(105deg,#fff 70%,#f0faf5)}
+.salon .qRow strong{font-size:17px;font-weight:750}
+.salon .qRow :is(p,small){margin:0;line-height:1.45;color:#435976}
+.salon .qRow bdi{font-variant-numeric:tabular-nums;direction:ltr;font-weight:600;font-size:15px}
+.salon .qFlag{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:18px;background:#eef3f9;color:#425f83;font-size:13px;font-weight:700}
+.salon .qFlag.ready{background:#dff7ed;color:#086042}
+.salon .qFlag.ready:before{content:'';width:7px;height:7px;border-radius:100%;background:#098256}
+.salon .qButtons{display:flex;gap:9px;flex-wrap:wrap}
+.salon .qButtons :is(button,a){flex:1 1 112px;display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;min-height:44px;margin:0;padding:10px 7px;font-size:14px;line-height:1.35;white-space:normal;box-shadow:none;text-decoration:none;border-radius:14px;font-weight:700}
+.salon .qButtons a{color:#116448;border:1px solid #96d3bf;background:#eefcf6}
+.salon .qButtons button.danger{background:#fff2f2;color:#a32828;border:1px solid #f7cdcd;flex:0 1 68px}
+.salon #qDialog{margin:auto;inset:0;box-sizing:border-box;max-width:calc(100% - 24px);width:430px;max-height:90dvh;overflow:auto;padding:22px;border-radius:24px;border:1px solid var(--edge);box-shadow:0 24px 80px #0e264838;color:var(--ink);text-align:right}
+.salon #qDialog::backdrop{background:#061d3a85;backdrop-filter:blur(3px)}
+.salon #qDialog h2{margin:0 0 10px;color:#135795}
+.salon #qDialog p{line-height:1.5;overflow-wrap:anywhere}
+.salon #qSendRow{display:flex;align-items:center;gap:10px;margin-block:14px}
+.salon #qNotify{height:21px;width:21px;margin:0}
+.salon #qConfirm{margin:10px 0}
+.salon #qError{color:#985018}
+.salon #customerOffers{display:grid;gap:12px}
+.salon [data-offer-box]:empty{display:none}
+.salon [data-offer-box] .qRow{padding:12px;margin-bottom:12px}
+@media(max-width:540px){
+ .salon :is(.owner-date-time-pair,.appointment-date-time,.message-edit-schedule,.customer-booking-date-time){grid-template-columns:minmax(0,1fr)!important}
+ .salon .wait-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .salon .wait-filters label:has(input[type=date]),.salon #waitReset{grid-column:1/-1}
+ .salon .wait-filters :is(select,button){font-size:14px;padding-inline:6px}
+ .salon .qButtons button.danger{flex-basis:100%}
+ .salon .qRow{padding:13px;gap:9px}
+ .salon .working-hours-times{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .salon .grid-two:has(input[type=date]){grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:370px){
+ .salon .working-hours-times,.salon .pair,.salon .frontActions,.salon .wait-filters{grid-template-columns:minmax(0,1fr)!important}
+ .salon #ownerOverview .owner-overview-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .salon .app-header>img,.salon .owner-brand-heading img{width:125px;height:83px}
+ .salon .dock{padding-inline:8px}
+ .salon #dateStrip button{font-size:11px}
+ .salon .bookingBar{gap:6px}
+ .salon #servicesList button{gap:8px;padding:10px}
+}

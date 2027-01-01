@@ -107,7 +107,7 @@ app.get('/api/health', (req, res) => {
     success: true,
     message: 'واجهة Fadila Barber تعمل',
     timestamp: new Date().toISOString(),
-    release: 'unified-1',
+    release: 'queue-94',
     businessTime: new Date().toLocaleString('ar', {
       timeZone: 'Asia/Jerusalem'
     }),

@@ -16,7 +16,7 @@ exports.join = async (req, res) => {
       !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date) return res.status(400).json({ success: false, error: 'يرجى اختيار تاريخ صالح' });
   if (!await Service.exists({ name: service })) return res.status(400).json({ success: false, error: 'الخدمة غير متاحة' });
   try {
-    const entry = await WaitlistEntry.findOneAndUpdate({ customer: req.user._id, service, date }, { $set: { customerName: req.user.name, periods, notifiedAt: null } }, { upsert: true, new: true, runValidators: true });
+    const entry = await WaitlistEntry.findOneAndUpdate({ customer: req.user._id, service, date }, { $unset:{offer:1}, $set: { customerName: req.user.name, periods, notifiedAt: null } }, { upsert: true, new: true, runValidators: true });
     return res.status(201).json({ success: true, data: entry });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({success:false, error:'تم تحديث القائمة، حاول مجدداً'});
@@ -27,7 +27,7 @@ exports.join = async (req, res) => {
 exports.list = async (req, res) => {
   if (req.user.role !== 'owner') return res.status(403).json({ success: false, error: 'هذه الخدمة متاحة لصاحب المحل فقط' });
   const entries = await WaitlistEntry.find({ date: { $gte: getJerusalemDateString() } }).sort({ date: 1, createdAt: 1 }).lean();
-  res.json({ success: true, data: entries });
+  res.set('Cache-Control','no-store').json({success:true,data:await require('../services/queue').enrich(entries)});
 };
 
 exports.remove = async (req, res) => {

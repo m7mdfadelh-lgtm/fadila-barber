@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="balance.css?v=1">
 <link rel="stylesheet" href="notifications.css?v=1">
 <link rel="stylesheet" href="upgrade.css?v=1">
-  <link rel="stylesheet" href="salon.css?v=93">
+  <link rel="stylesheet" href="salon.css?v=94">
 </head>
 <body class="customer-page salon">
   <div id="installGate" class="gate hidden">
@@ -96,7 +96,7 @@
         <div class="hello"><div><h2 id="welcome"></h2><p>جاهز لحلاقة جديدة؟</p></div>
           <button id="reserve" data-icon="calendar">احجز موعد</button></div>
         <div id="upcoming" class="hidden"></div>
-        <p id="homeStatus" role="status" class="message"></p>
+        <div id="customerOffers" hidden></div><p id="offersHomeStatus" hidden role="status"></p><p id="homeStatus" role="status" class="message"></p>
         <p id="loadProblem" class="hidden" role="alert">تعذّر تحديث المواعيد <button class="plain" id="retryHome">تحديث البيانات</button></p>
       <section id="customerBalance" class="card customer-balance hidden" aria-labelledby="balanceTitle" aria-live="polite" aria-atomic="true"></section>
       <button id="repeatLastBooking" data-icon="reload" class="plain hidden" type="button">احجز خدمتك السابقة</button>
@@ -207,7 +207,7 @@
         <span id="selectedCustomerMessagesCount">0 محددة</span>
         <button id="deleteSelectedCustomerMessages" class="danger compact" type="button" disabled>حذف المحدد</button>
       </div>
-      <div id="messagesList" class="messages-list"></div>
+      <p id="offersInboxStatus" hidden role="status"></p><div id="messagesList" class="messages-list"></div>
     </div>
   </div>
   <div id="customerMessageComposer" class="customer-message-composer hidden" role="dialog" aria-modal="true" aria-labelledby="customerMessageTitle">
@@ -239,5 +239,5 @@
       </div>
     </section>
   </div>
-  <script src="club.js?v=6"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=3"></script><script src="balance.js?v=1"></script><script src="notifications.js?v=1"></script><script src="app.js?v=90"></script><script src="salon.js?v=1"></script><script src="booking.js?v=1"></script><script src="language.js?v=1"></script>
+  <script src="club.js?v=6"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=3"></script><script src="balance.js?v=1"></script><script src="notifications.js?v=1"></script><script src="app.js?v=94"></script><script src="queue.js?v=94"></script><script src="salon.js?v=1"></script><script src="booking.js?v=1"></script><script src="language.js?v=1"></script>
 </body></html>

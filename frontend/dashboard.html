@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="debts.css?v=1">
 <link rel="stylesheet" href="notifications.css?v=1">
 <link rel="stylesheet" href="upgrade.css?v=1">
-<link rel="stylesheet" href="salon.css?v=93">
+<link rel="stylesheet" href="salon.css?v=94">
 </head>
 <body class="owner-page salon">
 
@@ -60,7 +60,7 @@
         <button type="button" data-overview-target="revenue" data-icon="wallet">الإيرادات</button>
         <button type="button" data-overview-target="manage-customers" data-icon="person">إدارة الزبائن</button>
         <button type="button" data-overview-target="appointments"><span aria-hidden="true">▣</span> عرض المواعيد</button>
-        <button type="button" data-overview-target="waitlist"><span aria-hidden="true">◷</span> قائمة الانتظار</button>
+        <button type="button" data-overview-target="waitlist"><span aria-hidden="true">◷</span> قائمة الانتظار <b id="queueCount">…</b></button>
         <button type="button" data-overview-target="customer-notification"><span aria-hidden="true">♧</span> إرسال إشعار</button>
         <button type="button" data-overview-target="gallery"><span aria-hidden="true">▧</span> معرض الأعمال</button>
       </div>
@@ -124,7 +124,7 @@
   </section>
 
   <section class="card collapsible-card owner-dashboard-panel hidden" data-section="waitlist" data-owner-panel="waitlist" id="ownerPanel-waitlist">
-    <div class="section-heading"><h2>قائمة انتظار المواعيد</h2><div class="section-heading-actions"><button id="refreshWaitlist" class="secondary compact" type="button">تحديث</button><button class="collapse-button" type="button" aria-expanded="true" aria-label="طي قائمة انتظار المواعيد">−</button></div></div><div class="section-content"><p class="muted">عند إلغاء موعد، نرسل إشعاراً فورياً للعملاء المسجلين للخدمة واليوم نفسيهما إذا كانت إشعاراتهم مفعّلة.</p><div class="wait-filters">
+    <div class="section-heading"><h2>قائمة انتظار المواعيد</h2><div class="section-heading-actions"><button id="refreshWaitlist" class="secondary compact" type="button">تحديث</button><button class="collapse-button" type="button" aria-expanded="true" aria-label="طي قائمة انتظار المواعيد">−</button></div></div><div class="section-content"><details class="qHelp"><summary>كيف تعمل القائمة؟</summary><p>نُبلغ الزبائن عند إلغاء موعد مناسب لليوم والخدمة والفترة. الأخضر يعني وجود موعد متاح. التعيين يحجز مباشرة والاقتراح ينتظر الموافقة.</p></details><div class="wait-filters">
 <label>التاريخ<input type="date" id="waitDate"></label>
 <label>الفترة<select id="waitPeriod"><option value="">كل الفترات</option><option value="morning">صباح</option><option value="afternoon">ظهر</option><option value="evening">مساء</option></select></label>
 <label>الخدمة<select id="waitService"></select></label>
@@ -273,5 +273,5 @@
       </div>
     </section>
   </div>
-<script src="club.js?v=5"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=1"></script><script src="debts.js?v=6"></script><script src="notifications.js?v=1"></script><script src="rebooking.js?v=1"></script><script src="agenda.js?v=1"></script><script src="dashboard.js?v=93"></script><script src="salon.js?v=1"></script>
+<script src="club.js?v=5"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=1"></script><script src="debts.js?v=6"></script><script src="notifications.js?v=1"></script><script src="rebooking.js?v=1"></script><script src="agenda.js?v=1"></script><script src="dashboard.js?v=94"></script><script src="queue.js?v=94"></script><script src="salon.js?v=1"></script>
 </body></html>

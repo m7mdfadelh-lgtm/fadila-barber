@@ -47,6 +47,12 @@ router.get("/available/:date", getAvailableSlots);
 router.post('/waitlist', waitlist.join);
 router.get('/waitlist', waitlist.list);
 router.delete('/waitlist/:id', waitlist.remove);
+const queue = require('../services/queue');
+router.get('/waitlist/offers',queue.offers);
+router.post('/waitlist/:id/assign',ownerOnly,queue.assign);
+router.post('/waitlist/:id/offer',ownerOnly,queue.offer);
+router.post('/waitlist/:id/respond',queue.respond);
+router.put('/:id/one-off-reminder',ownerOnly,queue.reminder);
 
 router.get("/", getAllAppointments);
 router.post("/:id/change-request", createChangeRequest);

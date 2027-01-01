@@ -11,13 +11,14 @@ const { getScheduleForDate } = require('../utils/businessHours');
 
 const SLOT_INTERVAL_MINUTES = 5;
 
-function formatJerusalemTime(date) {
-  return new Intl.DateTimeFormat('en-GB', {
+const formatter = new Intl.DateTimeFormat('en-GB', {
     timeZone: BUSINESS_TIME_ZONE,
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23'
-  }).format(date);
+  });
+function formatJerusalemTime(date) {
+  return formatter.format(date);
 }
 
 function roundUpToInterval(date, intervalMinutes = SLOT_INTERVAL_MINUTES) {
@@ -80,6 +81,33 @@ exports.getAvailableSlots = async (req, res) => {
       status: { $ne: 'cancelled' }
     }).sort({ date: 1 });
 
+    const now = new Date();
+    const availableSlots = slotsForDay(dateString,daySettings,existingAppointments,requestedDuration,now);
+    return res.json({
+      success: true,
+      availableSlots,
+      timeZone: BUSINESS_TIME_ZONE,
+      serverNow: now.toISOString(),
+      businessNow: new Intl.DateTimeFormat('ar', {
+        timeZone: BUSINESS_TIME_ZONE,
+        dateStyle: 'short',
+        timeStyle: 'medium'
+      }).format(now)
+    });
+  } catch (error) {
+    console.error('Error in Jerusalem-time availability:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'حدث خطأ أثناء فحص الأوقات المتاحة'
+    });
+  }
+};
+
+// Use the exact same slot calculation for both the booking and waitlist views.
+function slotsForDay(dateString,daySettings,existingAppointments,requestedDuration,now=new Date()){
+    if (!daySettings?.enabled || dateString < getJerusalemDateString(now)) return [];
+    const workStart = jerusalemDateTimeToUtc(dateString,daySettings.start);
+    const workEnd = jerusalemDateTimeToUtc(dateString,daySettings.end);
     const appointmentRanges = existingAppointments
       .map((appointment) => {
         const start = getAppointmentInstant(appointment);
@@ -101,14 +129,14 @@ exports.getAvailableSlots = async (req, res) => {
     const blockedRanges = [...appointmentRanges, ...breakRanges]
       .sort((a, b) => a.start.getTime() - b.start.getTime());
 
-    const now = new Date();
-    const isToday = dateString === getJerusalemDateString(now);
+
+
 
     const availableSlots = [];
     let current = new Date(workStart);
 
-    if (isToday && current <= now) {
-      current = roundUpToInterval(now);
+    if (current <= now) {
+      current = roundUpToInterval(new Date(now.getTime()+60000));
     }
 
     while (current < workEnd) {
@@ -131,22 +159,6 @@ exports.getAvailableSlots = async (req, res) => {
       current.setMinutes(current.getMinutes() + SLOT_INTERVAL_MINUTES);
     }
 
-    return res.json({
-      success: true,
-      availableSlots,
-      timeZone: BUSINESS_TIME_ZONE,
-      serverNow: now.toISOString(),
-      businessNow: new Intl.DateTimeFormat('ar', {
-        timeZone: BUSINESS_TIME_ZONE,
-        dateStyle: 'short',
-        timeStyle: 'medium'
-      }).format(now)
-    });
-  } catch (error) {
-    console.error('Error in Jerusalem-time availability:', error);
-    return res.status(500).json({
-      success: false,
-      error: 'حدث خطأ أثناء فحص الأوقات المتاحة'
-    });
-  }
-};
+    return availableSlots;
+}
+exports.slotsForDay=slotsForDay;

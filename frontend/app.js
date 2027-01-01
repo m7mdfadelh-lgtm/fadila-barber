@@ -270,6 +270,7 @@ function renderCustomerMessages(){
     <div class="customer-message-top"><label class="customer-message-select"><input type="checkbox" data-message-select value="${id}" ${selected?'checked':''} aria-label="اختيار الرسالة: ${escapeHtml(item.title)}"></label><span class="customer-message-status ${isRead?'is-read':'is-unread'}">${isRead?'مقروءة':'غير مقروءة'}</span></div>
     <div class="customer-message-heading"><h3>${escapeHtml(item.title)}</h3><time>${new Date(item.createdAt).toLocaleString('ar',{timeZone:'Asia/Jerusalem'})}</time></div>
     <p>${escapeHtml(item.body)}</p>
+    ${item.tag?.startsWith('queue-offer-')?'<div data-offer-box="'+escapeHtml(item.tag.slice(12))+'"></div>':''}
     ${item.tag?.startsWith('club-birthday-')?'<button type="button" onclick="Club.goToClub()">اختيار هديتي</button>':''}
     ${item.tag?.startsWith('rebook-') || item.tag?.startsWith('waitlist-') ? '<button type="button" data-message-action="booking" data-message-id="'+id+'">احجز موعدك الآن</button>' : ''}
     ${item.url?.endsWith('#club') && !item.tag?.startsWith('club-birthday-') ? '<button type="button" onclick="Club.goToClub()">بطاقة الزيارات</button>' : ''}
@@ -279,9 +280,10 @@ function renderCustomerMessages(){
     </div>
   </article>`
  }).join(''):'<p class="muted empty-messages">لا توجد رسائل بعد</p>';
- updateCustomerMessageSelection();
+ QueueUI.show();updateCustomerMessageSelection();
 }
 async function loadMessages(){
+ void QueueUI.sync();
  try{
   const data=await api('/messages');
   customerMessages=Array.isArray(data.data)?data.data:[];
