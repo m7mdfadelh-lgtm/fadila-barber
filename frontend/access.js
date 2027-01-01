@@ -67,7 +67,7 @@ window.FadilaAccess=(()=>{
  const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
  function guidance(){
   if(native)return 'اسمح بالتنبيهات من إعدادات الهاتف ثم ارجع للتطبيق.';
-  if(ios()&&!window.FadilaPwa.isStandalone())return 'افتح الموقع في Safari، اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية». افتح فاديلا من الأيقونة وفعّل الإشعارات.';
+  if(ios()&&!window.FadilaPwa.isStandalone())return 'افتح الموقع في Safari، اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية». افتح صالون فضيلة من الأيقونة وفعّل الإشعارات.';
   if(!('Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window))return 'التنبيهات غير متاحة في هذا المتصفح. جرّب متصفّحًا محدثًا يدعم الإشعارات.';
   if(Notification.permission==='denied')return 'الإشعارات محظورة. افتح إعدادات الموقع أو التطبيق، اسمح بالإشعارات ثم اضغط «تفعيل الإشعارات».';
   return 'فعّل التنبيهات لتصلك التذكيرات والتغييرات فورًا.';

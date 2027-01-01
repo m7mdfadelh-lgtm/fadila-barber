@@ -34,7 +34,7 @@ function setup(t){
  t.mock.method(Hours,'findOne',()=>q(settings));
  t.mock.method(Appointment,'find',()=>q(saved));
  t.mock.method(Appointment.prototype,'save',async function(opts){assert.equal(opts.session,session);await this.validate();saved.push(this)});
- t.mock.method(push,'sendToUser',async(user,p)=>pushed.push([String(user),p.tag]));
+ t.mock.method(push,'sendToUser',async(user,p)=>pushed.push([String(user),p.tag,p.title]));
  t.mock.method(push,'sendToOwners',async p=>pushed.push(['owner',p.tag]));
  return {entries,saved,pushed};
 }
@@ -60,6 +60,7 @@ test('only recipient can answer; decline preserves the request, superseded offer
  await call(queue.offer,owner,details);
  const user={role:'customer',_id:customer},offerId=String(entries.get(id).offer._id);
  assert.equal(saved.length,0);assert.equal(pushed[0][1],'queue-offer-'+offerId);
+ assert.equal(pushed[0][2],'اقتراح موعد من صالون فضيلة');
  assert.equal((await call(queue.respond,{...user,_id:customer2},{decision:'accept',offerId})).code,409);
  assert.equal((await call(queue.respond,user,{decision:'decline',offerId})).code,200);
  assert.equal(entries.size,2);assert.equal(entries.get(id).offer.state,'declined');

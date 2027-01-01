@@ -5,7 +5,7 @@ const platform=Capacitor.getPlatform();
 const server='com.fadilabarber.app';
 if(Capacitor.isNativePlatform()){
  const clear=()=>Bio.deleteCredentials({server});
- const unlock=async()=> (await Bio.getSecureCredentials({server,reason:'تسجيل الدخول إلى فاديلا',title:'فاديلا'})).password;
+ const unlock=async()=> (await Bio.getSecureCredentials({server,reason:'تسجيل الدخول إلى صالون فضيلة',title:'صالون فضيلة'})).password;
  const secure=async(username,password)=>{
   if(!(await Bio.isAvailable()).isAvailable)throw Error('فعّل البصمة أو التعرّف على الوجه من إعدادات الجهاز أولًا');
   await Bio.setCredentials({server,username,password,accessControl:1});

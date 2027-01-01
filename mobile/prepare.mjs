@@ -30,7 +30,7 @@ if(!existsSync(os))cap('add',os);
 const icon=()=>sharp('www/images/icon-512.png').flatten({background:'#ffffff'});
 if(os==='ios'){
  const root='ios/App/App/';
- patch(root+'Info.plist','</dict>\n</plist>','\t<key>NSFaceIDUsageDescription</key>\n\t<string>تسجيل الدخول إلى حسابك في فاديلا بموافقتك</string>\n</dict>\n</plist>');
+ patch(root+'Info.plist','</dict>\n</plist>','\t<key>NSFaceIDUsageDescription</key>\n\t<string>تسجيل الدخول إلى حسابك في صالون فضيلة بموافقتك</string>\n</dict>\n</plist>');
  const swift=root+'AppDelegate.swift';
  if(!readFileSync(swift,'utf8').includes('didRegisterForRemoteNotificationsWithDeviceToken')){
   writeFileSync(swift,readFileSync(swift,'utf8')+'\n'+[
