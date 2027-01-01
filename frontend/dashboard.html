@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="debts.css?v=1">
 <link rel="stylesheet" href="notifications.css?v=1">
 <link rel="stylesheet" href="upgrade.css?v=1">
-<link rel="stylesheet" href="salon.css?v=1">
+<link rel="stylesheet" href="salon.css?v=93">
 </head>
 <body class="owner-page salon">
 
@@ -124,7 +124,12 @@
   </section>
 
   <section class="card collapsible-card owner-dashboard-panel hidden" data-section="waitlist" data-owner-panel="waitlist" id="ownerPanel-waitlist">
-    <div class="section-heading"><h2>قائمة انتظار المواعيد</h2><div class="section-heading-actions"><button id="refreshWaitlist" class="secondary compact" type="button">تحديث</button><button class="collapse-button" type="button" aria-expanded="true" aria-label="طي قائمة انتظار المواعيد">−</button></div></div><div class="section-content"><p class="muted">عند إلغاء موعد، نرسل إشعاراً فورياً للعملاء المسجلين للخدمة واليوم نفسيهما إذا كانت إشعاراتهم مفعّلة.</p><div id="ownerWaitlistList" class="appointment-list"></div></div>
+    <div class="section-heading"><h2>قائمة انتظار المواعيد</h2><div class="section-heading-actions"><button id="refreshWaitlist" class="secondary compact" type="button">تحديث</button><button class="collapse-button" type="button" aria-expanded="true" aria-label="طي قائمة انتظار المواعيد">−</button></div></div><div class="section-content"><p class="muted">عند إلغاء موعد، نرسل إشعاراً فورياً للعملاء المسجلين للخدمة واليوم نفسيهما إذا كانت إشعاراتهم مفعّلة.</p><div class="wait-filters">
+<label>التاريخ<input type="date" id="waitDate"></label>
+<label>الفترة<select id="waitPeriod"><option value="">كل الفترات</option><option value="morning">صباح</option><option value="afternoon">ظهر</option><option value="evening">مساء</option></select></label>
+<label>الخدمة<select id="waitService"></select></label>
+<button class="secondary" type="button" id="waitReset">عرض الكل</button>
+</div><p role="status" id="waitCount"></p><div id="ownerWaitlistList" class="appointment-list"></div></div>
   </section>
 
   <section class="card collapsible-card owner-dashboard-panel hidden" data-section="create-appointment" data-owner-panel="create-appointment" id="ownerPanel-create-appointment">
@@ -268,5 +273,5 @@
       </div>
     </section>
   </div>
-<script src="club.js?v=5"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=1"></script><script src="debts.js?v=6"></script><script src="notifications.js?v=1"></script><script src="rebooking.js?v=1"></script><script src="agenda.js?v=1"></script><script src="dashboard.js?v=92"></script><script src="salon.js?v=1"></script>
+<script src="club.js?v=5"></script><script src="config.js?v=44"></script><script src="pwa.js?v=46"></script><script src="access.js?v=1"></script><script src="debts.js?v=6"></script><script src="notifications.js?v=1"></script><script src="rebooking.js?v=1"></script><script src="agenda.js?v=1"></script><script src="dashboard.js?v=93"></script><script src="salon.js?v=1"></script>
 </body></html>

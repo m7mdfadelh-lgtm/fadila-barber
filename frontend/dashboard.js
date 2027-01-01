@@ -137,7 +137,37 @@ function renderBusinessSummary(){
     return '<div class="owner-daily-revenue-row"><span>'+label+'</span><small>'+row.count+' مواعيد'+(row.paid?'<br>منها دفعات: '+Debts.price(row.paid):'')+'</small><strong>'+Debts.price(row.revenue)+'</strong></div>';
   }).join('');
 }
-async function loadWaitlist(){try{const data=await api('/appointments/waitlist'),entries=data.data;const list=$('ownerWaitlistList');list.innerHTML=entries.length?entries.map(item=>{const customer=customers.find(c=>String(c.id)===String(item.customer));return`<article class="appointment waitlist-entry"><div><strong>${safe(item.customerName)}</strong><p>${safe(item.service)} · ${new Date(`${item.date}T12:00:00`).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'})}</p><small>${item.periods?.length?safe(item.periods.map(p=>({morning:'صباح',afternoon:'ظهر',evening:'مساء'})[p]).join(' · ')):'طوال اليوم'}</small><small>${item.notifiedAt?'تم إبلاغه بتوفر موعد':'بانتظار توفر موعد'}</small>${customer?.phone?`<small dir="ltr">${safe(customer.phone)}</small>`:''}</div><button type="button" class="danger compact" data-waitlist-remove="${safe(item._id)}">إزالة</button></article>`}).join(''):'<p class="muted">لا يوجد عملاء في قائمة الانتظار.</p>'}catch(error){$('ownerWaitlistList').innerHTML=`<p class="message error">${safe(error.message)}</p>`}}
+let waitRows=[];
+async function loadWaitlist(){
+ try{
+  const {data}=await api('/appointments/waitlist');
+  if(!Array.isArray(data))throw new Error('تعذّر تحميل قائمة الانتظار');
+  waitRows=data;
+  const services=$('waitService'), selected=services.value;
+  services.replaceChildren(new Option('كل الخدمات',''));
+  for(const name of new Set(data.map(row=>row.service).filter(Boolean)))services.add(new Option(name,name));
+  services.value=selected;
+  if(services.selectedIndex<0)services.selectedIndex=0;
+  for(const id of ['waitDate','waitPeriod','waitService'])$(id).onchange=renderWaitRows;
+  $('waitReset').onclick=()=>{
+   for(const id of ['waitDate','waitPeriod','waitService'])$(id).value='';
+   renderWaitRows();
+  };
+  renderWaitRows();
+ }catch(error){
+  waitRows=[];
+  $('waitCount').textContent='';
+  $('ownerWaitlistList').textContent=error.message;
+ }
+}
+function renderWaitRows(){
+ const date=$('waitDate').value, period=$('waitPeriod').value, service=$('waitService').value;
+ const entries=waitRows.filter(row=>
+  (!date||row.date===date)&&(!service||row.service===service)&&
+  (!period||!row.periods?.length||row.periods.includes(period)));
+ $('waitCount').textContent='الطلبات المعروضة: '+entries.length+' من '+waitRows.length;
+ const list=$('ownerWaitlistList');list.innerHTML=entries.length?entries.map(item=>{const customer=customers.find(c=>String(c.id)===String(item.customer));return`<article class="appointment waitlist-entry"><div><strong>${safe(item.customerName)}</strong><p>${safe(item.service)} · ${new Date(`${item.date}T12:00:00`).toLocaleDateString('ar',{timeZone:'Asia/Jerusalem'})}</p><small>${item.periods?.length?safe(item.periods.map(p=>({morning:'صباح',afternoon:'ظهر',evening:'مساء'})[p]).join(' · ')):'طوال اليوم'}</small><small>${item.notifiedAt?'تم إبلاغه بتوفر موعد':'بانتظار توفر موعد'}</small>${customer?.phone?`<small dir="ltr">${safe(customer.phone)}</small>`:''}</div><button type="button" class="danger compact" data-waitlist-remove="${safe(item._id)}">إزالة</button></article>`}).join(''):(waitRows.length?'لا توجد طلبات مطابقة.':'لا يوجد عملاء في قائمة الانتظار.');
+}
 async function removeWaitlistEntry(id){try{await api('/appointments/waitlist/'+id,{method:'DELETE'});await loadWaitlist()}catch(error){alert(error.message)}}
 async function loadAppointments(){const d=await api('/appointments');appointments=d.data;renderAppointments();decorateAllAppointmentDates();renderOneOffReminders();renderCustomersManagement();renderOwnerOverview()}
 function oneOffReminderUrl(appointment){const phone=String(appointment.customerPhone||'').replace(/\D/g,'').replace(/^0/,'972');if(!phone)return'';const date=new Intl.DateTimeFormat('ar',{timeZone:'Asia/Jerusalem',day:'numeric',month:'long'}).format(new Date(appointment.date));const text=`مرحباً ${appointment.customerName} 👋\nتذكير بموعدك اليوم في Fadila Barber 💈\nالخدمة: ${appointment.service}\nالتاريخ: ${date}\nالساعة: ${appointment.time}\nننتظرك بكل سرور 😊`;return`https://wa.me/${phone}?text=${encodeURIComponent(text)}`}

@@ -192,3 +192,28 @@ body.salon:after,.salon .card:before,.salon .app-header:before{display:none}
 .salon #customerView .contactRow a{color:var(--accent)}
 .salon #homeSheet .hello>div{min-width:0}
 .salon #welcome{overflow-wrap:anywhere}
+
+/* Constrain native WebKit fields to their own grid tracks. */
+.salon label:has(> input:is([type=date],[type=time])),
+.salon :is(.grid-two,.working-hours-times,.date-range-fields,.date-hours-time-fields,.slot-pair,.wait-filters) > label {
+  min-inline-size:0; max-inline-size:100%; box-sizing:border-box;
+}
+body.salon input:is([type=date],[type=time]),body.salon .wait-filters select {
+  display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+  min-inline-size:0; margin-inline:0; min-height:44px;
+}
+.salon input::-webkit-date-and-time-value { text-align:center; min-width:0 }
+body.salon.owner-page :is(.owner-date-time-pair,.working-hours-times,.date-range-fields,.date-hours-time-fields,.message-edit-schedule,.slot-pair,.wait-filters) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:12px; min-width:0;
+}
+body.salon.owner-page .date-hours-controls {grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+.salon .wait-filters {align-items:end}
+.salon .waitlist-entry > div {min-width:0;overflow-wrap:anywhere}
+.salon.customer-page #bookingCard .dayHead {gap:8px;flex-wrap:wrap}
+.salon.customer-page #bookingCard .dayHead label {flex:none;overflow:hidden}
+.salon.customer-page #date {margin:0;min-height:0}
+.salon.customer-page :is(#dateStrip,#slotGrid,.dayRow) {min-width:0}
+.salon.customer-page :is(#dateStrip,#slotGrid) button {min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){
+  body.salon.owner-page :is(.owner-date-time-pair,.date-range-fields,.message-edit-schedule,.appointment-date-time,.appointment-date-time .grid-two) {grid-template-columns:minmax(0,1fr)}
+}
